@@ -92,6 +92,25 @@ const nextConfig = {
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },
       {
+        // Team-Einladung: Der Token steht im Pfad (/app/einladung/<token>).
+        // Wer nicht angemeldet ist, landet auf /login?next=/app/einladung/<token>,
+        // dort steht er in der Query. Mit der globalen Regel ginge die volle
+        // Adresse bei jeder Folgeanfrage der Seite (Skripte unter /_next, RSC)
+        // als Referer mit und stünde ein weiteres Mal im nginx-Log
+        // (Sicherheitstest 24.11.2026, M4; Nachprüfung 30.11.).
+        // «strict-origin» wie bei /auth/link: nur https://zeugnio.ch geht mit.
+        // Beide Seiten senden heute per fetch(), dabei bliebe `Origin` auch
+        // unter «no-referrer» echt; «strict-origin» hält aber auch für ein
+        // späteres normales Formular (dort würde «no-referrer» `Origin: null`
+        // erzwingen, siehe oben).
+        source: "/app/einladung/:path*",
+        headers: [{ key: "Referrer-Policy", value: "strict-origin" }],
+      },
+      {
+        source: "/login",
+        headers: [{ key: "Referrer-Policy", value: "strict-origin" }],
+      },
+      {
         // Schriftdateien ändern sich faktisch nie. Wird doch einmal eine
         // ersetzt, braucht sie einen neuen Dateinamen – sonst sehen Bestands-
         // Browser ein Jahr lang die alte.

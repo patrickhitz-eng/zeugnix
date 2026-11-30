@@ -7,7 +7,8 @@
  * Geprüft wird alles, was ohne Datenbank geht. Das Verhalten in der Datenbank
  * (Link zweimal einlösen, fünf Fehlversuche, abgelaufene Anforderung, Rechte)
  * prüft supabase/907_auth_eigen_verify.sql (`npm run test:auth-db` gegen eine
- * Wegwerf-Datenbank mit 900–906).
+ * Wegwerf-Datenbank mit 900–906, für den heutigen Stand dazu 910 mit
+ * `-v ausfuehren=1`; 907 erkennt den Stand an auth.session_ttl()).
  *
  * Zum Vergleich in konstanter Zeit (timingSafeEqual): Die Anwendung vergleicht
  * Codes und Tokens nicht selbst. Sie schickt HMAC-Werte an die Datenbank, und
@@ -135,7 +136,7 @@ async function main() {
   eq("SameSite=Lax", spec.options.sameSite, "lax");
   eq("Path=/", spec.options.path, "/");
   ok("kein Domain-Attribut (Pflicht für __Host-)", !("domain" in spec.options));
-  eq("Max-Age 30 Tage", spec.options.maxAge, 30 * 24 * 60 * 60);
+  eq("Max-Age 14 Tage (910)", spec.options.maxAge, 14 * 24 * 60 * 60);
   eq("Löschen: Max-Age 0, leerer Wert", [clearedSessionCookie().options.maxAge, clearedSessionCookie().value], [0, ""]);
 
   const res = NextResponse.json({ ok: true });
@@ -352,6 +353,24 @@ async function main() {
       !linkPage.includes('referrer: "no-referrer"'),
   );
   ok("Formular-POST mit Origin null bleibt abgelehnt", !isAllowedOrigin("null", ["https://zeugnio.ch"]));
+  // Team-Einladung und Anmeldeseite tragen den Token im Pfad bzw. in ?next=.
+  // Gleiche Regel wie /auth/link, damit er nicht als Referer im nginx-Log landet.
+  const loginPage = readFileSync(path.join(__dirname, "..", "app", "login", "page.tsx"), "utf8");
+  const teamInvitePage = readFileSync(
+    path.join(__dirname, "..", "app", "(public)", "app", "einladung", "[token]", "page.tsx"),
+    "utf8",
+  );
+  for (const [source, page] of [
+    ["/app/einladung/:path*", teamInvitePage],
+    ["/login", loginPage],
+  ] as const) {
+    const at = nextConfig.indexOf(`source: "${source}"`);
+    const block = at >= 0 ? nextConfig.slice(at, at + 200) : "";
+    ok(
+      `${source}: Referrer-Policy strict-origin (Kopf und Metadaten)`,
+      block.includes('value: "strict-origin"') && /referrer: "strict-origin"/.test(page),
+    );
+  }
 
   // ------------------------------------------------------------------------
   console.log("\nTageslimit für eingetippte Codes (T3)");
@@ -444,7 +463,21 @@ async function main() {
   const sql = readFileSync(path.join(__dirname, "..", "supabase", "906_auth_eigen.sql"), "utf8");
   ok(`Login-Gültigkeit ${LOGIN_TTL_MINUTES} min wie in 906`, sql.includes(`interval '${LOGIN_TTL_MINUTES} minutes'`));
   ok(`höchstens ${LOGIN_MAX_TRIES} Versuche wie in 906`, sql.includes(`login_max_tries() returns integer  language sql immutable as $$ select ${LOGIN_MAX_TRIES} $$`));
-  ok("Sitzung 30 Tage wie in 906", SESSION_TTL_SECONDS === 30 * 86400 && sql.includes("interval '30 days'"));
+  const sql910 = readFileSync(path.join(__dirname, "..", "supabase", "910_sitzung_14_tage.sql"), "utf8");
+  ok(
+    "Sitzung 14 Tage wie in 910",
+    SESSION_TTL_SECONDS === 14 * 86400 &&
+      sql910.includes("create or replace function auth.session_ttl() returns interval language sql immutable as $$ select interval '14 days' $$"),
+  );
+  ok(
+    "910: auth_session_user verlängert nicht mehr",
+    /create or replace function public\.auth_session_user[\s\S]*?\$\$;/.test(sql910) &&
+      !/update auth\.sessions[\s\S]*?set expires_at = now\(\)/.test(
+        (sql910.match(/create or replace function public\.auth_session_user[\s\S]*?\n\$\$;/) ?? [""])[0],
+      ),
+  );
+  const middlewareSrc = readFileSync(path.join(__dirname, "..", "middleware.ts"), "utf8");
+  ok("Middleware erneuert das Sitzungs-Cookie nicht mehr", !/\bsessionCookie\(/.test(middlewareSrc));
 
   console.log(`\n${passed} bestanden, ${failed} fehlgeschlagen`);
   if (failed > 0) process.exit(1);

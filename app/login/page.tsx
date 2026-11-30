@@ -8,6 +8,9 @@ import { sanitizeNext } from "@/lib/auth/sanitize-next";
 export const metadata = {
   title: "Anmelden",
   description: "Anmelden bei zeugnio.ch mit Link oder Code per E-Mail",
+  // Die Adresse kann ?next=/app/einladung/<token> tragen. Wie /auth/link:
+  // als Referer nur https://zeugnio.ch, nie Pfad oder Query (next.config.mjs).
+  referrer: "strict-origin",
 };
 
 const ERROR_MESSAGES: Record<string, string> = {

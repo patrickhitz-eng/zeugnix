@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
   // Trotzdem alle Sitzungen ausdrücklich beenden (Review PR #91): Die Kaskade
   // hängt an einem Fremdschlüssel, den eine spätere Änderung an
   // zeugnio_delete_account oder an auth.users still aushebeln könnte. Dann
-  // blieben andere Geräte bis zu 30 Tage angemeldet, ohne Profil, aber mit
+  // blieben andere Geräte bis zu 14 Tage angemeldet, ohne Profil, aber mit
   // gültiger Sitzung. Schlägt dieser Aufruf fehl, ist das Konto trotzdem
   // gelöscht; die Sitzungen räumt dann die Kaskade bzw. auth_cleanup ab.
   try {

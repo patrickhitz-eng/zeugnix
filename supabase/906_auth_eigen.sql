@@ -39,6 +39,11 @@
 --   node deploy/nine/postgrest-probe.mjs --auth-eigen
 --
 -- Idempotent: mehrfaches Ausführen ändert nichts.
+--
+-- ACHTUNG seit 910_sitzung_14_tage.sql (30.11.2026): 910 ersetzt
+-- auth.session_ttl() und auth_session_user (14 Tage fest statt 30 Tage
+-- gleitend). Wer 906 danach erneut ausführt, stellt die alte Regel wieder her.
+-- Also nur als bewussten Rückweg wiederholen, sonst danach 910 erneut.
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------

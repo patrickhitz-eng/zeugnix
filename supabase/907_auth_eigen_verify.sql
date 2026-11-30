@@ -15,6 +15,11 @@
 --
 -- Teil 2 bricht mit einer Fehlermeldung ab, sobald eine Erwartung nicht
 -- stimmt. Am Ende steht «907: ALLE PRÜFUNGEN BESTANDEN».
+--
+-- Die Prüfung der Sitzungsdauer richtet sich nach dem Stand: Liefert
+-- auth.session_ttl() 30 Tage (906), erwartet sie die tägliche Verlängerung.
+-- Liefert sie 14 Tage (910_sitzung_14_tage.sql), erwartet sie eine feste
+-- Dauer ab Anmeldung ohne Verlängerung.
 -- ============================================================================
 \set ON_ERROR_STOP on
 \pset pager off
@@ -98,14 +103,34 @@ begin
   select count(*) into n from public.auth_session_user(falsch);
   if n <> 0 then raise exception '907: unbekannte Sitzung liefert eine Person'; end if;
 
-  -- Verlängerung höchstens täglich: nach zwei Tagen Pause renewed = true.
-  update auth.sessions set last_seen_at = now() - interval '2 days',
-                           expires_at = now() + interval '1 hour'
-   where token_hmac = s1;
-  select * into r from public.auth_session_user(s1);
-  if not r.renewed then raise exception '907: Sitzung wurde nicht verlängert'; end if;
-  if (select expires_at from auth.sessions where token_hmac = s1) < now() + interval '29 days' then
-    raise exception '907: Verlängerung um weniger als 30 Tage';
+  if auth.session_ttl() = interval '30 days' then
+    -- Stand 906: Verlängerung höchstens täglich, nach zwei Tagen Pause renewed = true.
+    update auth.sessions set last_seen_at = now() - interval '2 days',
+                             expires_at = now() + interval '1 hour'
+     where token_hmac = s1;
+    select * into r from public.auth_session_user(s1);
+    if not r.renewed then raise exception '907: Sitzung wurde nicht verlängert'; end if;
+    if (select expires_at from auth.sessions where token_hmac = s1) < now() + interval '29 days' then
+      raise exception '907: Verlängerung um weniger als 30 Tage';
+    end if;
+  else
+    -- Stand 910: 14 Tage fest ab Anmeldung, keine Verlängerung.
+    if auth.session_ttl() <> interval '14 days' then
+      raise exception '907: auth.session_ttl() ist weder 30 Tage (906) noch 14 Tage (910)';
+    end if;
+    if (select expires_at from auth.sessions where token_hmac = s1)
+       > (select created_at from auth.sessions where token_hmac = s1) + interval '14 days' then
+      raise exception '907: neue Sitzung endet später als 14 Tage nach der Anmeldung';
+    end if;
+    update auth.sessions set last_seen_at = now() - interval '2 days' where token_hmac = s1;
+    select * into r from public.auth_session_user(s1);
+    if r.renewed then raise exception '907: Sitzung wurde verlängert (nach 910 nie)'; end if;
+    -- Älter als 14 Tage: gilt nicht, auch wenn expires_at noch in der Zukunft liegt.
+    update auth.sessions set created_at = now() - interval '14 days' - interval '1 minute',
+                             expires_at = now() + interval '1 day'
+     where token_hmac = s1;
+    select count(*) into n from public.auth_session_user(s1);
+    if n <> 0 then raise exception '907: Sitzung über der Höchstdauer gilt noch'; end if;
   end if;
 
   -- Abgelaufene Sitzung: nichts.

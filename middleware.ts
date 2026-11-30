@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { judgeOrigin, needsOriginCheck } from "@/lib/api-origin";
 import { authSecret, SESSION_COOKIE, siteOrigin } from "@/lib/auth/config";
-import { clearedSessionCookie, sessionCookie } from "@/lib/auth/cookie";
+import { clearedSessionCookie } from "@/lib/auth/cookie";
 import { allowedOrigins } from "@/lib/auth/origin";
 import { lookupSession } from "@/lib/auth/store";
 import { hmac, isTokenShape } from "@/lib/auth/tokens";
@@ -214,8 +214,9 @@ export async function middleware(request: NextRequest) {
   /**
    * Anmeldung: Cookie lesen, Sitzung in auth.sessions nachschlagen.
    * Ohne Sitzung führt /app/* zur Anmeldung, /api/* lässt die Route selbst mit
-   * 401 antworten (wie bisher). Wurde die Sitzung eben verlängert, bekommt auch
-   * das Cookie wieder 30 Tage; ist sie ungültig, wird das Cookie gelöscht.
+   * 401 antworten (wie bisher). Ist die Sitzung ungültig oder abgelaufen
+   * (14 Tage ab Anmeldung, 910), wird das Cookie gelöscht. Verlängert wird
+   * seit 910 nichts mehr, darum setzt die Middleware das Cookie nie neu.
    */
   async function eigeneSitzung(): Promise<NextResponse> {
     const appPath =
@@ -231,10 +232,7 @@ export async function middleware(request: NextRequest) {
       const response = !user && appPath
         ? redirectToLogin({ next: path })
         : NextResponse.next({ request: { headers: forwardedHeaders() } });
-      if (user?.renewed && token) {
-        const c = sessionCookie(token);
-        response.cookies.set(c.name, c.value, c.options);
-      } else if (raw && !user) {
+      if (raw && !user) {
         const c = clearedSessionCookie();
         response.cookies.set(c.name, c.value, c.options);
       }

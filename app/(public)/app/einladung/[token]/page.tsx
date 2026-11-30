@@ -8,7 +8,9 @@ import { TeamInvitationAccept } from "@/components/forms/team-invitation-accept"
 import { companyRoleLabel } from "@/lib/auth/ownership";
 import { emailMatchesInvitation, hashInvitationToken, invitationState } from "@/lib/team/invitations";
 
-export const metadata = { title: "Einladung ins Team" };
+// Der Token steht in der Adresse. Als Referer geht nur https://zeugnio.ch mit,
+// sonst stünde er bei jeder Folgeanfrage im nginx-Log (next.config.mjs).
+export const metadata = { title: "Einladung ins Team", referrer: "strict-origin" as const };
 
 /**
  * /app/einladung/[token] – eine Person nimmt die Einladung ins Team an.
