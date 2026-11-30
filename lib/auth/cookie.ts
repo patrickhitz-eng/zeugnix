@@ -11,7 +11,7 @@ import { SESSION_COOKIE, SESSION_TTL_SECONDS } from "./config";
  *   Secure         nur über HTTPS (localhost gilt als sicher)
  *   SameSite=Lax   fremde Seiten schicken es bei POST nicht mit (CSRF)
  *   Path=/         Pflicht für das Präfix __Host-; kein Domain-Attribut
- *   Max-Age        30 Tage, bei Nutzung erneuert (Entscheid E2)
+ *   Max-Age        14 Tage ab Anmeldung, nicht erneuert (910, Entscheid 30.11.2026)
  *
  * Ohne Server-Abhängigkeiten, damit `npm run test:auth` es prüfen kann.
  */

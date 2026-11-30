@@ -24,8 +24,13 @@
  */
 export const SESSION_COOKIE = "__Host-zeugnio_session";
 
-/** Gleich wie auth.session_ttl() in supabase/906_auth_eigen.sql (Entscheid E2). */
-export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
+/**
+ * Eine Sitzung gilt 14 Tage ab der Anmeldung, ohne Verlängerung (Entscheid
+ * Silvan 30.11.2026, Sicherheitstest 24.11.). Gleich wie auth.session_ttl() in
+ * supabase/910_sitzung_14_tage.sql; test:auth prüft beide Stellen. Vorher
+ * 30 Tage, bei Nutzung verlängert (906, Entscheid E2).
+ */
+export const SESSION_TTL_SECONDS = 14 * 24 * 60 * 60;
 
 /** Gleich wie auth.login_ttl() und auth.login_max_tries() in 906. */
 export const LOGIN_TTL_MINUTES = 15;
@@ -51,7 +56,7 @@ export const RATE_LIMITS = {
    * Gezählt wird jeder Versuch mit einem formal gültigen Code, auch der
    * richtige: Die Datenbank prüft Code und Sitzung in einem Zug, ein
    * «nur nachsehen» ohne Zählen gibt check_rate_limit nicht her. Wer sich
-   * normal anmeldet, braucht einen Code alle 30 Tage und bleibt weit darunter.
+   * normal anmeldet, braucht einen Code alle 14 Tage und bleibt weit darunter.
    * Ist das Limit erreicht, geht die Anmeldung über den Link in derselben Mail
    * weiter; der Link zählt hier nicht mit. Das Fenster beginnt um Mitternacht
    * UTC und braucht Migration 042 (siehe anfordernGlobalProTag).
@@ -65,7 +70,7 @@ export const RATE_LIMITS = {
    * leert das Resend-Kontingent, danach bekommt niemand mehr einen Code.
    *
    * Die Werte sind so gewählt, dass der Pilotbetrieb nie anstösst: Eine Sitzung
-   * hält 30 Tage, eine Person braucht also selten eine Anmelde-Mail. Auch ein
+   * hält 14 Tage, eine Person braucht also selten eine Anmelde-Mail. Auch ein
    * Einführungstermin mit einer ganzen Personalabteilung bleibt unter 30 in der
    * Stunde. 80 am Tag lassen auch im kleinsten Resend-Tarif (100 Mails am Tag)
    * Platz für Einladungen und Freigabe-Mails. Das Tagesfenster beginnt um

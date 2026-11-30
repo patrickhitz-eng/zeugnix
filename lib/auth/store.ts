@@ -106,13 +106,16 @@ export async function redeemCode(input: {
   );
 }
 
-/** Person zur Sitzung. `renewed`: die Sitzung wurde eben verlängert, das Cookie soll mit. */
-export async function lookupSession(sessionHmac: string): Promise<(StoredUser & { renewed: boolean }) | null> {
-  const rows = await rpc<(UserRow & { renewed: boolean })[]>("auth_session_user", {
+/**
+ * Person zur Sitzung, solange diese gilt (14 Tage ab Anmeldung, 910).
+ * Die Datenbank liefert aus Verträglichkeit mit 906 weiter eine Spalte
+ * `renewed`. Seit 910 ist sie immer false; die Anwendung braucht sie nicht.
+ */
+export async function lookupSession(sessionHmac: string): Promise<StoredUser | null> {
+  const rows = await rpc<UserRow[]>("auth_session_user", {
     p_token_hmac: sessionHmac,
   });
-  const row = Array.isArray(rows) ? rows[0] : undefined;
-  return row?.user_id ? { id: row.user_id, email: row.email, renewed: row.renewed === true } : null;
+  return firstUser(rows);
 }
 
 export async function endSession(sessionHmac: string): Promise<void> {

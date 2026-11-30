@@ -14,6 +14,7 @@ import {
   type TiptapDoc,
 } from "@/lib/certificate/tiptap-plaintext";
 import { fontConfig } from "@/lib/pdf/fonts";
+import { ensureSaved, isSessionExpired } from "@/lib/http/save-response";
 import {
   resolveTheme,
   BASE_TOKENS as T,
@@ -66,6 +67,7 @@ export function CertificateRichWorkspace({
   const [doc, setDoc] = useState<TiptapDoc>(initialDoc);
   const [status, setStatus] = useState<SaveStatus>("idle");
   const [errorMsg, setErrorMsg] = useState("");
+  const [expired, setExpired] = useState(false); // Anmeldung abgelaufen (401)
   const [, setTick] = useState(0); // erzwingt Toolbar-Re-Render bei Selektion
 
   const jsonRef = useRef<TiptapDoc>(initialDoc);
@@ -89,19 +91,53 @@ export function CertificateRichWorkspace({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ formatted_content: json }),
       });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error ?? "Speichern fehlgeschlagen");
-      }
+      await ensureSaved(res, "Speichern fehlgeschlagen");
       lastSavedRef.current = serialized;
+      setExpired(false);
       setStatus("saved");
       setTimeout(() => setStatus("idle"), 2000);
     } catch (err: any) {
       setStatus("error");
+      setExpired(isSessionExpired(err));
       setErrorMsg(err.message);
       throw err;
     }
   }, [certificateId, finalized]);
+
+  // Ungespeicherter Text darf nicht still verloren gehen. Seit 910 endet die
+  // Anmeldung 14 Tage nach dem Login, auch mitten in der Arbeit; Neuladen
+  // führte dann zur Anmeldung und verwarf das Getippte. Der Browser fragt
+  // darum nach, solange etwas nicht gespeichert ist. Kommt die Person in den
+  // Tab zurück (etwa nach der Anmeldung in einem zweiten Tab), wird sofort
+  // nachgespeichert.
+  useEffect(() => {
+    if (finalized) return;
+    const unsaved = () => JSON.stringify(jsonRef.current) !== lastSavedRef.current;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!unsaved()) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    // focus und visibilitychange kommen oft zusammen: nur ein Versuch zugleich.
+    let pending = false;
+    const onBack = () => {
+      if (pending || document.visibilityState !== "visible" || !unsaved()) return;
+      pending = true;
+      saveNow()
+        .catch(() => {})
+        .finally(() => {
+          pending = false;
+        });
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    window.addEventListener("focus", onBack);
+    document.addEventListener("visibilitychange", onBack);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      window.removeEventListener("focus", onBack);
+      document.removeEventListener("visibilitychange", onBack);
+    };
+  }, [finalized, saveNow]);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -193,10 +229,8 @@ export function CertificateRichWorkspace({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ formatted_content: null }),
       });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error ?? "Zurücksetzen fehlgeschlagen");
-      }
+      await ensureSaved(res, "Zurücksetzen fehlgeschlagen");
+      setExpired(false);
       // generatedRef statt Prop: Nach «Neu generieren» ist der Prop bis zum
       // nächsten Server-Render noch der alte Text.
       const fresh = plainTextToTiptap(generatedRef.current);
@@ -210,6 +244,7 @@ export function CertificateRichWorkspace({
       router.refresh();
     } catch (err: any) {
       setStatus("error");
+      setExpired(isSessionExpired(err));
       setErrorMsg(err.message);
     }
   }
@@ -236,8 +271,21 @@ export function CertificateRichWorkspace({
           {status === "saved" && (
             <span className="text-petrol-700">✓ Gespeichert</span>
           )}
-          {status === "error" && (
+          {status === "error" && !expired && (
             <span className="text-red-700">Fehler: {errorMsg}</span>
+          )}
+          {status === "error" && expired && (
+            <span role="alert" className="text-red-700">
+              {errorMsg}{" "}
+              <a
+                href="/login"
+                target="_blank"
+                rel="noopener"
+                className="font-medium underline hover:text-red-900"
+              >
+                Neu anmelden
+              </a>
+            </span>
           )}
         </div>
       </div>
