@@ -29,24 +29,37 @@
 --  3. Bestehende Sitzungen werden einmalig auf created_at + 14 Tage gekappt.
 --     Wer sich vor mehr als 14 Tagen angemeldet hat, muss sich bei der
 --     nächsten Anfrage neu anmelden. Die Middleware löscht dann das Cookie und
---     führt zur Anmeldung. Die Zahl steht im Probelauf.
+--     führt zur Anmeldung. Die Zahl steht im Probelauf (abgemeldet_ab_sofort;
+--     zu_kappen zählt alle Zeilen mit zu spätem Ende, auch abgelaufene).
+--  4. auth_cleanup (nächtlich) löscht auch Sitzungen, die älter als 14 Tage
+--     sind, nicht nur abgelaufene. Eine Verlängerung nach der alten Regel, die
+--     genau während des Laufs von 910 noch durchkommt, bleibt so nicht bis zu
+--     30 Tage liegen. Gelten kann sie ohnehin nicht mehr (Punkt 2).
 --
 -- Gegenstück in der Anwendung: SESSION_TTL_SECONDS in lib/auth/config.ts
 -- (Max-Age des Cookies). test:auth prüft, dass beide 14 Tage sagen.
 --
--- REIHENFOLGE MIT DEM DEPLOY: egal.
+-- REIHENFOLGE: zuerst der Deploy des Merges, gleich danach diese Datei, dann
+-- die Gegenprobe 907 (Befehle unten). Die Datei liegt erst nach dem Deploy in
+-- ~/zeugnio/current. Beide Zwischenstände sind unschädlich:
+--  - Neue Anwendung, alte Datenbank (die Minuten zwischen Deploy und 910): Neue
+--    Anmeldungen bekommen ein Cookie für 14 Tage, das nie erneuert wird.
+--    Bestehende Cookies leben mit ihrem alten Max-Age weiter, und die alte
+--    Funktion verlängert die Zeile noch. Das ist die Regel von vorher, mehr
+--    nicht. Sie endet mit dem Lauf von 910, darum 910 nicht liegen lassen.
 --  - Alte Anwendung, neue Datenbank: Das Cookie lebt 30 Tage, die Sitzung
 --    endet nach 14. Bei der ersten Anfrage danach löscht die Middleware das
 --    Cookie.
---  - Neue Anwendung, alte Datenbank: Das Cookie lebt 14 Tage ab Anmeldung und
---    wird nicht mehr erneuert. Die Sitzung endet damit im Browser nach 14
---    Tagen, auch wenn die Zeile noch gilt.
---  Empfohlen: zuerst diese Datei, dann ~/kit/deploy.sh zeugnio main.
 --
 -- RÜCKWEG
 --
--- 906 erneut ausführen (idempotent). Dann gilt wieder 30 Tage, bei Nutzung
--- verlängert. Darum 906 nach dieser Datei NICHT aus Versehen wiederholen.
+-- Beides zusammen zurücknehmen: den App-Commit dieser Änderung (Max-Age
+-- 30 Tage, Erneuerung des Cookies in middleware.ts, renewed in
+-- lib/auth/store.ts) und 906 erneut ausführen (idempotent; setzt
+-- session_ttl, auth_session_user und auth_cleanup auf den alten Stand). Nur
+-- 906 allein ergibt einen Mischzustand: Die Datenbank verlängert wieder, das
+-- Cookie endet aber nach 14 Tagen. Darum 906 nach dieser Datei NICHT aus
+-- Versehen wiederholen.
 --
 -- AUSFÜHRUNG
 --
@@ -61,7 +74,8 @@
 --
 --   psql -w -h 127.0.0.1 -U nmd_zeugnio -d nmd_zeugnio -v ON_ERROR_STOP=1 -v ausfuehren=1 -f supabase/910_sitzung_14_tage.sql
 --
--- Danach die Gegenprobe (prüft seit 910 die feste Dauer):
+-- Danach die Gegenprobe. Sie muss «Stand 910 (14 Tage fest)» melden; steht
+-- dort «Stand 906», ist 910 nicht gespeichert (Probelauf statt Ausführen):
 --
 --   psql -w -h 127.0.0.1 -U nmd_zeugnio -d nmd_zeugnio -v ON_ERROR_STOP=1 -f supabase/907_auth_eigen_verify.sql
 --
@@ -118,6 +132,29 @@ begin
 end
 $$;
 
+-- 2b) Aufräumen nach derselben Regel wie das Nachschlagen: abgelaufene UND
+-- über 14 Tage alte Sitzungen weg. Sonst wie in 906 (gleiche Signatur,
+-- CREATE OR REPLACE behält die Rechte).
+create or replace function public.auth_cleanup()
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, auth
+as $$
+declare
+  v_req integer;
+  v_ses integer;
+begin
+  delete from auth.login_requests where created_at < now() - interval '24 hours';
+  get diagnostics v_req = row_count;
+  delete from auth.sessions
+   where expires_at <= now()
+      or created_at <= now() - auth.session_ttl();
+  get diagnostics v_ses = row_count;
+  return jsonb_build_object('anforderungen', v_req, 'sitzungen', v_ses);
+end
+$$;
+
 comment on function public.auth_session_user(text) is
   'Eigene Anmeldung (906, 910): Person zur Sitzung. Gilt 14 Tage ab Anmeldung, '
   'keine Verlängerung; renewed ist immer false. Nur service_role.';
@@ -156,6 +193,11 @@ begin
   if has_function_privilege('anon', 'auth.session_ttl()', 'EXECUTE')
      or has_function_privilege('authenticated', 'auth.session_ttl()', 'EXECUTE') then
     raise exception '910: auth.session_ttl() ist für Browser-Rollen ausführbar.';
+  end if;
+  if has_function_privilege('anon', 'public.auth_cleanup()', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.auth_cleanup()', 'EXECUTE')
+     or not has_function_privilege('service_role', 'public.auth_cleanup()', 'EXECUTE') then
+    raise exception '910: Rechte auf auth_cleanup stimmen nicht (nur service_role).';
   end if;
   if exists (select 1 from auth.sessions where expires_at > created_at + auth.session_ttl()) then
     raise exception '910: Es gibt Sitzungen über der Höchstdauer.';
@@ -217,6 +259,16 @@ begin
   select count(*) into n from public.auth_session_user(s1);
   if n <> 0 then
     raise exception '910: Abgelaufene Sitzung gilt noch.';
+  end if;
+
+  -- Aufräumen: über 14 Tage alt, expires_at aber noch in der Zukunft: weg.
+  update auth.sessions
+     set created_at = now() - interval '15 days',
+         expires_at = now() + interval '1 day'
+   where token_hmac = s1;
+  perform public.auth_cleanup();
+  if exists (select 1 from auth.sessions where token_hmac = s1) then
+    raise exception '910: auth_cleanup lässt eine Sitzung über der Höchstdauer liegen.';
   end if;
 
   raise notice '910: Verhaltensprüfung bestanden.';

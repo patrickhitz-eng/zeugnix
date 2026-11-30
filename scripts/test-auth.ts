@@ -55,6 +55,7 @@ import {
   SWITCH_CONFIRM_VALUE,
 } from "../lib/auth/tokens";
 import { hasBearerSecret, secretEquals } from "../lib/secret-compare";
+import { ensureSaved, isSessionExpired, SESSION_EXPIRED_MESSAGE } from "../lib/http/save-response";
 
 let passed = 0;
 let failed = 0;
@@ -476,8 +477,50 @@ async function main() {
         (sql910.match(/create or replace function public\.auth_session_user[\s\S]*?\n\$\$;/) ?? [""])[0],
       ),
   );
+  const sessionUserBody = (sql910.match(/create or replace function public\.auth_session_user[\s\S]*?\n\$\$;/) ?? [""])[0];
+  ok(
+    "910: auth_session_user prüft created_at gegen die Dauer und schreibt nicht",
+    sessionUserBody.includes("s.created_at > now() - auth.session_ttl()") && !/\bupdate\b/i.test(sessionUserBody),
+  );
+  const cleanupBody = (sql910.match(/create or replace function public\.auth_cleanup[\s\S]*?\n\$\$;/) ?? [""])[0];
+  ok(
+    "910: auth_cleanup löscht auch Sitzungen über der Dauer",
+    cleanupBody.includes("created_at <= now() - auth.session_ttl()"),
+  );
   const middlewareSrc = readFileSync(path.join(__dirname, "..", "middleware.ts"), "utf8");
-  ok("Middleware erneuert das Sitzungs-Cookie nicht mehr", !/\bsessionCookie\(/.test(middlewareSrc));
+  ok(
+    "Middleware erneuert das Sitzungs-Cookie nicht mehr (setzt nur das Löschen)",
+    !/\bsessionCookie\(/.test(middlewareSrc) &&
+      (middlewareSrc.match(/cookies\.set\(/g) ?? []).length === 1 &&
+      /const c = clearedSessionCookie\(\);\s*response\.cookies\.set\(c\.name, c\.value, c\.options\)/.test(middlewareSrc),
+  );
+
+  // ------------------------------------------------------------------------
+  console.log("\nSpeichern nach Ablauf der Anmeldung");
+  const fail401 = await ensureSaved(new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 }), "x").then(
+    () => null,
+    (e: unknown) => e,
+  );
+  ok("401 wird zu SessionExpiredError", isSessionExpired(fail401));
+  eq("Meldung sagt, was zu tun ist", (fail401 as Error | null)?.message, SESSION_EXPIRED_MESSAGE);
+  const fail500 = await ensureSaved(new Response(JSON.stringify({ error: "Kaputt" }), { status: 500 }), "x").then(
+    () => null,
+    (e: unknown) => e,
+  );
+  ok("anderer Fehler: Meldung der Route, kein Ablauf", !isSessionExpired(fail500) && (fail500 as Error).message === "Kaputt");
+  const failHtml = await ensureSaved(new Response("<html>502</html>", { status: 502 }), "Speichern fehlgeschlagen").then(
+    () => null,
+    (e: unknown) => e,
+  );
+  eq("ohne JSON: allgemeine Meldung", (failHtml as Error).message, "Speichern fehlgeschlagen");
+  ok("Erfolg wirft nicht", (await ensureSaved(new Response("{}", { status: 200 }), "x").then(() => true, () => false)) === true);
+  const workspaceSrc = readFileSync(path.join(__dirname, "..", "components", "app", "certificate-rich-workspace.tsx"), "utf8");
+  ok(
+    "Editor: nutzt ensureSaved, fragt vor dem Verlassen und speichert beim Zurückkommen",
+    workspaceSrc.includes('ensureSaved(res, "Speichern fehlgeschlagen")') &&
+      workspaceSrc.includes('addEventListener("beforeunload"') &&
+      workspaceSrc.includes('addEventListener("focus"'),
+  );
 
   console.log(`\n${passed} bestanden, ${failed} fehlgeschlagen`);
   if (failed > 0) process.exit(1);

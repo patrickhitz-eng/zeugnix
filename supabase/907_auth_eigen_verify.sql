@@ -14,7 +14,7 @@
 --   psql -w -v ON_ERROR_STOP=1 -d nmd_zeugnio -f supabase/907_auth_eigen_verify.sql
 --
 -- Teil 2 bricht mit einer Fehlermeldung ab, sobald eine Erwartung nicht
--- stimmt. Am Ende steht «907: ALLE PRÜFUNGEN BESTANDEN».
+-- stimmt. Am Ende steht «907: ALLE PRÜFUNGEN BESTANDEN» mit dem erkannten Stand.
 --
 -- Die Prüfung der Sitzungsdauer richtet sich nach dem Stand: Liefert
 -- auth.session_ttl() 30 Tage (906), erwartet sie die tägliche Verlängerung.
@@ -104,6 +104,7 @@ begin
   if n <> 0 then raise exception '907: unbekannte Sitzung liefert eine Person'; end if;
 
   if auth.session_ttl() = interval '30 days' then
+    raise notice '907: Stand 906 (30 Tage, bei Nutzung verlängert)';
     -- Stand 906: Verlängerung höchstens täglich, nach zwei Tagen Pause renewed = true.
     update auth.sessions set last_seen_at = now() - interval '2 days',
                              expires_at = now() + interval '1 hour'
@@ -118,6 +119,7 @@ begin
     if auth.session_ttl() <> interval '14 days' then
       raise exception '907: auth.session_ttl() ist weder 30 Tage (906) noch 14 Tage (910)';
     end if;
+    raise notice '907: Stand 910 (14 Tage fest)';
     if (select expires_at from auth.sessions where token_hmac = s1)
        > (select created_at from auth.sessions where token_hmac = s1) + interval '14 days' then
       raise exception '907: neue Sitzung endet später als 14 Tage nach der Anmeldung';
@@ -224,7 +226,8 @@ begin
   -- Aufräumen läuft durch.
   perform public.auth_cleanup();
 
-  raise notice '907: ALLE PRÜFUNGEN BESTANDEN';
+  raise notice '907: ALLE PRÜFUNGEN BESTANDEN (Stand %)',
+    case when auth.session_ttl() = interval '14 days' then '910, 14 Tage fest' else '906, 30 Tage gleitend' end;
 end
 $$;
 
