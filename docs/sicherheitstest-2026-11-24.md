@@ -459,6 +459,20 @@ Hinweise aus Abschnitt 3 ohne Code-PR liegen beim Betreiber: `test.zeugnio.ch` a
 reduziert (plus `issuewild ";"`), `security.txt` seit 27.11. live (PR #136, gemergt und deployt, von aussen
 geprüft). Offen bleibt die Höchstdauer für Sitzungen. Einzelheiten im Journal `deploy/nine/kommunikation.md`, 27.11.
 
+**Stand 30.11.:**
+- **Höchstdauer für Sitzungen:** Entscheid Silvan: 14 Tage fest ab Anmeldung, ohne Verlängerung.
+  - Umgesetzt in PR #139 mit Migration 910. Live erst nach Merge, Deploy und dem Einspielen von 910 auf advisori01.
+  - Der Editor fängt eine Anmeldung ab, die beim Schreiben abläuft: klare Meldung, Rückfrage vor dem Verlassen, Nachspeichern.
+- **M4, Token im nginx-Log:**
+  - `Referrer-Policy: strict-origin` gilt jetzt auch für `/app/einladung/*` und `/login` (PR #139).
+  - Bei nine ist eine kurze Log-Frist angefragt (SVC-119656).
+  - Ganz aus dem Log verschwinden die Token erst, wenn sie im URL-Fragment (`#…`) statt im Pfad stehen. Das ist eine eigene Aufgabe.
+  - Das Log-Format selbst lässt sich nur über eine eigene vhost-Vorlage bei nine ändern (CHF 250/h laut nines Doku). Das ist nicht beauftragt.
+- **Korrekturen zu M4 (Nachprüfung 30.11.):**
+  - Das Log-Format steht inzwischen im Repo: `docs/nginx/zeugnio.ch.conf` setzt `access_log … combined`. Das schreibt Pfad, Query und Referer mit.
+  - `no-referrer` gilt für `/app/invitations` und `/app/signoffs`. `/auth/link` hat `strict-origin`.
+  - Neben den Links für Vorgesetzte und Freigaben tragen auch der Anmeldelink (`?t=`, 15 Minuten) und die Team-Einladung (`/app/einladung/<token>`) ein Geheimnis in der Adresse.
+
 ## 7. Funde während der Fix-Arbeit
 
 | Fund | PR | Inhalt |
