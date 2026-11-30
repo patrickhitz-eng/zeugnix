@@ -1,4 +1,15 @@
 <#
+  UEBERHOLT seit 27.11.2026, nur noch als Beleg aufbewahrt.
+  Das Skript war das Gate vor dem Nameserver-Wechsel von Vercel zu Infomaniak (Cutover 0.1b,
+  20.11.2026). Vercel beantwortet zeugnio.ch weiter, aber mit der alten Zone vom November.
+  Die Zone liegt seit 27.11.2026 auf nsany1/nsany2.infomaniak.com (nicht mehr ns11/ns12).
+  Ein Vergleich mit Vercel meldet darum heute Abweichungen, die keine sind (DMARC, CAA, test).
+  Heute messen: zuerst  nslookup -type=NS zeugnio.ch a.nic.ch  (wohin .ch delegiert),
+  dann die Eintraege direkt bei diesem Server, z. B.
+    nslookup -type=TXT _dmarc.zeugnio.ch nsany1.infomaniak.com
+  CAA kennt nslookup unter Windows nicht; dafuer Hole-Caa unten oder DNS-over-HTTPS.
+  Stand der Zone: deploy/nine/dns-zone-zeugnio.md (Nachtrag 27.11.).
+
   zone-vergleich.ps1 - vergleicht die Zone zeugnio.ch bei Vercel mit der neuen Zone (Infomaniak).
   Gate fuer Cutover 0.1b: erst wenn das Skript "BEREIT" meldet, die Nameserver umstellen.
   Beschreibung und Eintragsliste: deploy/nine/dns-zone-zeugnio.md
@@ -124,6 +135,10 @@ function Hole-Caa([string]$server, [string]$fqdn) {
   return @{ Rcode = $rcode; Werte = $werte }
 }
 
+Write-Host ''
+Write-Host 'UEBERHOLT seit 27.11.2026: Gate fuer den Wechsel Vercel -> Infomaniak (20.11.).' -ForegroundColor Yellow
+Write-Host 'Vercel liefert die alte Zone, die echte liegt auf nsany1/nsany2.infomaniak.com.' -ForegroundColor Yellow
+Write-Host 'Abweichungen unten sind darum kein Befund. Heute messen: siehe Kopf dieser Datei.' -ForegroundColor Yellow
 Write-Host ''
 Write-Host "Zone $Zone  -  alt: $Alt  -  neu: $Neu" -ForegroundColor Cyan
 Write-Host ''

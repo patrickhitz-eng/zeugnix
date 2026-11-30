@@ -203,6 +203,13 @@ dem Umzug, aber vor 6.4 erledigen.
 
 ## Prüfskript
 
+> **Überholt seit 27.11.2026.** Das Skript war das Gate vor dem Wechsel von Vercel zu
+> Infomaniak am 20.11. Vercel beantwortet `zeugnio.ch` weiter, aber mit der alten Zone. Ein
+> Vergleich meldet darum heute Abweichungen, die keine sind (DMARC, CAA, `test`). Das
+> Skript gibt beim Start diese Warnung aus. Heute zuerst `nslookup -type=NS zeugnio.ch
+> a.nic.ch`, dann die Einträge direkt bei `nsany1.infomaniak.com` abfragen (Kopf von
+> `zone-vergleich.ps1`). Der Aufruf unten bleibt als Beleg stehen.
+
 In Windows PowerShell:
 
 ```powershell
