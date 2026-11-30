@@ -461,10 +461,10 @@ geprüft). Offen bleibt die Höchstdauer für Sitzungen. Einzelheiten im Journal
 
 **Stand 30.11.:**
 - **Höchstdauer für Sitzungen:** Entscheid Silvan: 14 Tage fest ab Anmeldung, ohne Verlängerung.
-  - Umgesetzt in PR #139 mit Migration 910. Live erst nach Merge, Deploy und dem Einspielen von 910 auf advisori01.
+  - Umgesetzt in PR #139 mit Migration 910. **Seit 30.11. live:** gemergt als `79de9ba`, deployt, 910 eingespielt, Gegenprobe 907 «Stand 910, 14 Tage fest» bestanden. Wer sich vor mehr als 14 Tagen angemeldet hatte, muss sich neu anmelden.
   - Der Editor fängt eine Anmeldung ab, die beim Schreiben abläuft: klare Meldung, Rückfrage vor dem Verlassen, Nachspeichern.
 - **M4, Token im nginx-Log:**
-  - `Referrer-Policy: strict-origin` gilt jetzt auch für `/app/einladung/*` und `/login` (PR #139).
+  - `Referrer-Policy: strict-origin` gilt jetzt auch für `/app/einladung/*` und `/login` (PR #139, seit 30.11. live, von aussen geprüft).
   - Bei nine ist eine kurze Log-Frist angefragt (SVC-119656).
   - Ganz aus dem Log verschwinden die Token erst, wenn sie im URL-Fragment (`#…`) statt im Pfad stehen. Das ist eine eigene Aufgabe.
   - Das Log-Format selbst lässt sich nur über eine eigene vhost-Vorlage bei nine ändern (CHF 250/h laut nines Doku). Das ist nicht beauftragt.
