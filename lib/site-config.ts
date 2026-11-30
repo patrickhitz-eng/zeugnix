@@ -28,8 +28,24 @@ export const siteConfig = {
       : { href: "/contact", label: "Zugang anfragen" },
     note: "Während der Pilotphase richten wir den Zugang für jede Firma persönlich ein.",
   },
+  /**
+   * Pilotphase (Entscheid 3.11.2026, Texte umgestellt 30.11.2026): Die
+   * Erstellung ist bis `endLabel` kostenlos. Preise danach kündigen wir
+   * mindestens `noticeDays` Tage vorher an, und sie gelten erst nach
+   * Zustimmung in der App (AGB Ziff. 4 und 10). Nicht mehr «dauerhaft» oder
+   * «unbegrenzt kostenlos» schreiben: Das widerspräche dem geplanten Abo
+   * (UWG Art. 3 Abs. 1 lit. b).
+   * Ändert sich das Ende, hier nachführen UND die AGB-Fassung in
+   * lib/legal/terms.ts erhöhen. Nach dem Ende alle Stellen mit «kostenlos»
+   * prüfen (Hero, CTA, FAQ, Preise, Metadaten).
+   */
+  pilot: {
+    endIso: "2027-03-31",
+    endLabel: "31. März 2027",
+    noticeDays: 30,
+  },
   prices: {
-    create: { amount: 0, label: "CHF 0", note: "Unbegrenzt kostenlos" },
+    create: { amount: 0, label: "CHF 0", note: "Kostenlos bis 31. März 2027" },
     verify: { amount: 19.9, label: "CHF 19.90", note: "Pro Prüfung" },
     analyse: { amount: 29.9, label: "CHF 29.90", note: "Pro Zeugnis" },
     premium: { amount: 39.9, label: "CHF 39.90", note: "Echtheit + Analyse" },

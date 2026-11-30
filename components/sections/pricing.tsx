@@ -11,7 +11,9 @@ import { CompanyPackageCard } from "@/components/sections/company-package";
 // Was noch nicht gebaut ist, steht nicht in den Feature-Listen (UWG Art. 3
 // Abs. 1 lit. b) – etwa PDF-Berichte zu Prüfung oder Analyse. Ein Tier, das
 // es noch nicht gibt, bekommt `comingSoon:true` ("kommt bald").
-// `beta:false` ohne comingSoon = dauerhaft gratis.
+// `beta:false` ohne comingSoon = fester Preis (Erstellen: CHF 0 in der
+// Pilotphase, siehe siteConfig.pilot). Seit 30.11.2026 nicht mehr «dauerhaft»
+// oder «unbegrenzt kostenlos»: Nach der Pilotphase ist ein Abo geplant.
 //
 // Aufbau (seit 20.11.2026): zwei Gruppen nach Zielgruppe statt vier gleicher
 // Spalten. Links das Erstellen für Arbeitgeber, rechts die drei Prüfangebote
@@ -30,13 +32,18 @@ type Tier = {
   features: string[];
   featured: boolean;
   badge: string | null;
+  /** Zeile unter dem Preis; ohne Angabe «Ohne Kreditkarte, ohne Verpflichtung». */
+  priceNote?: string;
 };
+
+const { pilot } = siteConfig;
 
 const erstellen: Tier = {
   name: "Erstellen",
   price: "CHF 0",
   regularPrice: null,
-  sub: "Unbegrenzt kostenlos",
+  sub: `In der Pilotphase bis ${pilot.endLabel}`,
+  priceNote: `Ohne Kreditkarte, ohne Verpflichtung. Preise danach kündigen wir mindestens ${pilot.noticeDays} Tage vorher an; sie gelten erst mit Ihrer Zustimmung.`,
   beta: false,
   comingSoon: false,
   cta: siteConfig.signup.cta.label,
@@ -123,7 +130,8 @@ export function PricingSection() {
             </h2>
           </div>
           <p className="text-[15px] leading-relaxed text-ink-600 sm:text-right">
-            Die Erstellung ist kostenlos und bleibt es. Prüfung und Analyse sind
+            Die Erstellung ist in der Pilotphase bis {pilot.endLabel}{" "}
+            kostenlos. Prüfung und Analyse sind
             <strong className="font-medium text-ink-800">
               {" "}
               während der Beta ebenfalls kostenlos
@@ -137,7 +145,7 @@ export function PricingSection() {
           <div className="flex flex-col xl:col-span-4">
             <GroupHeader
               title="Für Arbeitgeber und HR"
-              note="Dauerhaft kostenlos"
+              note={`Kostenlos bis ${pilot.endLabel}`}
             />
             <TierCard tier={erstellen} className="flex-1" wide />
           </div>
@@ -255,8 +263,8 @@ function TierCard({
             <div className="mt-4 font-display text-[28px] font-light leading-none tracking-tight text-ink-900">
               {tier.price}
             </div>
-            <p className="mt-1.5 text-[12px] text-ink-500">
-              Ohne Kreditkarte, ohne Verpflichtung
+            <p className="mt-1.5 text-[12px] leading-snug text-ink-500">
+              {tier.priceNote ?? "Ohne Kreditkarte, ohne Verpflichtung"}
             </p>
           </>
         )}

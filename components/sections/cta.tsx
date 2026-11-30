@@ -26,7 +26,8 @@ export function CtaSection() {
             <p className="mx-auto mt-6 max-w-xl text-[15.5px] leading-relaxed text-petrol-100">
               Erfassen Sie Ihre Firma, laden Sie eine Führungskraft ein und
               generieren Sie das fertige PDF mit Hash und QR-Code – ohne
-              Kreditkarte, ohne Verpflichtung.
+              Kreditkarte, ohne Verpflichtung. In der Pilotphase bis{" "}
+              {siteConfig.pilot.endLabel} kostenlos.
               {!siteConfig.signup.open && <> {siteConfig.signup.note}</>}
             </p>
 

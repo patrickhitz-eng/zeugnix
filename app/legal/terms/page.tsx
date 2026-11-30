@@ -26,8 +26,9 @@ export default function Page() {
               Diese AGB gelten für alle Verträge zwischen{" "}
               {companyInfo.legalName} („{siteConfig.name}") und
               Nutzerinnen und Nutzern von{" "}
-              {siteConfig.domain}. Mit der Registrierung akzeptieren Sie
-              diese AGB.
+              {siteConfig.domain}. Sie nehmen diese AGB beim ersten
+              Anmelden ausdrücklich an. Wir speichern, welche Fassung Sie
+              wann angenommen haben.
             </p>
           ),
         },
@@ -38,9 +39,10 @@ export default function Page() {
               {siteConfig.name} ermöglicht die Erstellung Schweizer
               Arbeitszeugnisse, deren kryptografische Absicherung mittels
               Hash sowie deren spätere Prüfung und Analyse. Die Erstellung
-              ist unbegrenzt kostenlos. Prüfung und Analyse sind
-              kostenpflichtige Leistungen; während der Beta-Phase werden sie
-              kostenlos angeboten (siehe Ziffer 4).
+              ist während der Pilotphase bis {siteConfig.pilot.endLabel}{" "}
+              kostenlos. Prüfung und Analyse sind kostenpflichtige
+              Leistungen; während der Beta-Phase werden sie kostenlos
+              angeboten. Einzelheiten stehen in Ziffer 4.
             </p>
           ),
         },
@@ -48,8 +50,9 @@ export default function Page() {
           heading: "3. Registrierung und Konto",
           body: (
             <p>
-              Die Anmeldung erfolgt passwortlos per Magic Link an die
-              angegebene E-Mail-Adresse. Sie sind verpflichtet, wahre und
+              Die Anmeldung erfolgt ohne Passwort: Sie erhalten an die
+              angegebene E-Mail-Adresse einen Code oder einen Anmeldelink.
+              Sie sind verpflichtet, wahre und
               vollständige Angaben zu machen und Ihr Konto vor unbefugtem
               Zugriff zu schützen.
             </p>
@@ -58,14 +61,30 @@ export default function Page() {
         {
           heading: "4. Preise und Zahlung",
           body: (
-            <p>
-              Die aktuell gültigen Preise sind auf {siteConfig.domain}{" "}
-              /pricing ausgewiesen. Während der Beta-Phase sind Prüfung und
-              Analyse kostenlos nutzbar; ein regulärer Preis wird erst nach
-              Ende der Beta-Phase und mit vorheriger Ankündigung erhoben.
-              Alle Preise verstehen sich, sofern nicht anders angegeben, in
-              Schweizer Franken.
-            </p>
+            <>
+              <p>
+                Die Erstellung von Zeugnissen ist während der Pilotphase bis{" "}
+                {siteConfig.pilot.endLabel} kostenlos. Für die Zeit danach
+                können wir Preise für die Erstellung einführen. Solche Preise
+                kündigen wir mindestens {siteConfig.pilot.noticeDays} Tage
+                vor ihrer Geltung per E-Mail und auf {siteConfig.domain}
+                /pricing an. Sie gelten für Sie erst, wenn Sie ihnen in der
+                App ausdrücklich zugestimmt haben. Stimmen Sie nicht zu,
+                entstehen Ihnen keine Kosten, und Sie können Ihr Konto
+                kündigen (Ziffer 9). Für Zeugnisse, die Sie vorher erstellt
+                haben, fallen nachträglich keine Kosten an.
+              </p>
+              <p>
+                Während der Beta-Phase sind Prüfung und Analyse kostenlos
+                nutzbar; ein regulärer Preis wird erst nach Ende der
+                Beta-Phase und mit vorheriger Ankündigung erhoben.
+              </p>
+              <p>
+                Die aktuell gültigen Preise sind auf {siteConfig.domain}
+                /pricing ausgewiesen. Alle Preise verstehen sich, sofern nicht
+                anders angegeben, in Schweizer Franken.
+              </p>
+            </>
           ),
         },
         {
@@ -132,9 +151,12 @@ export default function Page() {
           heading: "10. Änderungen dieser AGB",
           body: (
             <p>
-              Wir können diese AGB mit angemessener Vorankündigung anpassen.
-              Massgeblich ist jeweils die zum Zeitpunkt der Nutzung auf{" "}
-              {siteConfig.domain} publizierte Fassung.
+              Wir können diese AGB anpassen. Eine neue Fassung gilt für Sie,
+              sobald Sie ihr in der App zugestimmt haben; bis dahin gilt die
+              Fassung, die Sie zuletzt angenommen haben. Ohne Zustimmung
+              können Sie die App nicht weiter nutzen, Ihr Konto aber
+              jederzeit kündigen (Ziffer 9). Neue Preise kündigen wir
+              zusätzlich vorher an (Ziffer 4).
             </p>
           ),
         },

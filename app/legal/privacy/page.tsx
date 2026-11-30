@@ -24,8 +24,11 @@ export const metadata = { title: "Datenschutz" };
  * 25.11.2026: Supabase-Projekt gelöscht, Anmeldung nur noch auf advisori01
  * (B2, ANMELDUNG = "nine"); seit diesem Tag gilt die Fassung ohne Supabase.
  * Am selben Tag kam die Zweitkopie der Sicherungen in Rümlang dazu (B3).
+ *
+ * 30.11.2026: Abschnitt 7 nennt, dass man Cookies ablehnen kann (Art. 45c
+ * lit. b FMG verlangt diesen Hinweis, nicht nur die Information).
  */
-const UPDATED = "25. November 2026";
+const UPDATED = "30. November 2026";
 
 /**
  * Empfänger von Personendaten (Abschnitt 5). Die Liste setzt sich aus den
@@ -392,7 +395,9 @@ export default function Page() {
               Anmeldesitzung ein. Es gibt keine Werbe- oder Analysecookies, kein
               Tracking und keine Analyse Ihres Nutzungsverhaltens durch Dritte.
               Schriften und Skripte laden wir vom eigenen Server. Für diese
-              Cookies ist keine Einwilligung erforderlich.
+              Cookies ist keine Einwilligung erforderlich. Sie können Cookies
+              in Ihrem Browser ablehnen oder löschen; ohne das Sitzungs-Cookie
+              ist die Anmeldung allerdings nicht möglich.
             </p>
           ),
         },
