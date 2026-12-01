@@ -28,7 +28,7 @@ import { ALLES_SCHWEIZ, ANMELDUNG, AUSLANDZUGRIFF_NINE, MAIL } from "@/lib/legal
  *                     (Unterzeichnende sehen den Zeugnistext)
  *  - Empfänger/Orte:  ANMELDUNG, MAIL, AUSLANDZUGRIFF_NINE in lib/legal/hosting-phase.ts schalten
  *                     Datenschutz, diese Antwort und den Vertrauensstreifen
- *                     gemeinsam. RECIPIENTS in app/legal/privacy/page.tsx (seit B2:
+ *                     gemeinsam. RECIPIENTS in lib/legal/recipients.ts (seit B2:
  *                     nine in Zürich samt Anmeldung, Notfallzugriff aus Kanada,
  *                     Resend über Irland und USA). Erlaubt: «gespeichert in der
  *                     Schweiz». KEINE Aussage «alles/nur in der Schweiz» oder
@@ -46,7 +46,7 @@ type Faq = { q: string; a: ReactNode };
 /*
  * Antwort «wo werden die Daten verarbeitet», zusammengesetzt aus den drei
  * Schaltern in lib/legal/hosting-phase.ts. Muss zu RECIPIENTS in
- * app/legal/privacy/page.tsx passen.
+ * lib/legal/recipients.ts passen.
  */
 function whereText(): string {
   const ownLogin = ANMELDUNG === "nine";

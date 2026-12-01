@@ -1,9 +1,12 @@
+import Link from "next/link";
 import { LegalContent } from "@/components/marketing/legal-content";
 import { companyInfo } from "@/lib/legal/company-info";
 import { siteConfig } from "@/lib/site-config";
 import { TERMS_LABEL } from "@/lib/legal/terms";
 
 export const metadata = { title: "AGB" };
+
+const linkClass = "underline underline-offset-2 hover:text-petrol-700";
 
 // TODO(Patrick): vor Live-Schaltung juristisch prüfen lassen.
 export default function Page() {
@@ -161,7 +164,33 @@ export default function Page() {
           ),
         },
         {
-          heading: "11. Anwendbares Recht und Gerichtsstand",
+          heading: "11. Datenschutz und Auftragsbearbeitung",
+          body: (
+            <>
+              <p>
+                Wie wir Personendaten bearbeiten, beschreibt die{" "}
+                <Link href="/legal/privacy" className={linkClass}>
+                  Datenschutzerklärung
+                </Link>
+                . Zeugnisdaten bearbeiten wir im Auftrag der Firma oder
+                Organisation, für die Sie {siteConfig.name} nutzen. Dafür gilt
+                der{" "}
+                <Link href="/legal/avv" className={linkClass}>
+                  Auftragsbearbeitungsvertrag
+                </Link>{" "}
+                (AVV). Er ist Bestandteil dieser AGB und geht ihnen bei
+                Widersprüchen zum Datenschutz vor.
+              </p>
+              <p>
+                Nehmen Sie diese AGB für eine Firma oder Organisation an,
+                bestätigen Sie damit, dazu berechtigt zu sein. Der AVV gilt
+                dann zwischen uns und dieser Firma oder Organisation.
+              </p>
+            </>
+          ),
+        },
+        {
+          heading: "12. Anwendbares Recht und Gerichtsstand",
           body: (
             <p>
               Es gilt Schweizer Recht. Gerichtsstand ist, soweit gesetzlich

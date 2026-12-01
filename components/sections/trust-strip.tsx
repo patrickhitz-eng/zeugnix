@@ -64,7 +64,7 @@ const PILOT_LOGOS: PilotLogo[] = [];
  *    Abs. 1 lit. b; Hub standards/datenschutz.md «Aussagen nach aussen»).
  *  - Kein «nur», «ausschliesslich» oder «alle Daten».
  * Den zweiten Satz erst ändern, wenn der Mailwechsel (6.3) durch ist, und
- * dann nur gegen RECIPIENTS in app/legal/privacy/page.tsx. Auch danach
+ * dann nur gegen RECIPIENTS in lib/legal/recipients.ts. Auch danach
  * bleiben Kanada und die Postfächer der Empfänger: «verlässt die Schweiz
  * nie» wird nie stimmen.
  */
