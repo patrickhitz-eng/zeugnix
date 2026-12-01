@@ -6,7 +6,7 @@ import { Logo } from "@/components/ui/logo";
 import { SignOutButton } from "@/components/app/sign-out-button";
 import { TermsAcceptForm } from "@/components/forms/terms-accept-form";
 import { sanitizeNext } from "@/lib/auth/sanitize-next";
-import { TERMS_LABEL, TERMS_VERSION } from "@/lib/legal/terms";
+import { TERMS_CHANGES, TERMS_LABEL, TERMS_VERSION } from "@/lib/legal/terms";
 
 export const metadata = { title: "AGB annehmen" };
 
@@ -41,6 +41,15 @@ export default async function ZustimmungPage({
     .maybeSingle();
   if (acceptance) redirect(safeNext);
 
+  // Hat die Person schon einer älteren Fassung zugestimmt, zeigen wir, was neu
+  // ist. Ohne diesen Hinweis wäre die zweite Zustimmung ein Blindklick.
+  const { data: earlier } = await supabase
+    .from("terms_acceptances")
+    .select("id")
+    .eq("user_id", user.id)
+    .limit(1);
+  const isUpdate = (earlier?.length ?? 0) > 0;
+
   return (
     <section className="bg-white">
       <div className="container-zx flex min-h-screen max-w-md flex-col justify-center py-16">
@@ -55,12 +64,27 @@ export default async function ZustimmungPage({
         </div>
 
         <h1 className="headline-display mt-12 text-center text-[28px] leading-tight">
-          Noch ein Schritt
+          {isUpdate ? "Neue AGB" : "Noch ein Schritt"}
         </h1>
         <p className="mt-3 text-center text-[14px] leading-relaxed text-ink-600">
-          Bevor Sie Zeugnisse erstellen, bitten wir Sie, unseren AGB zuzustimmen.
+          {isUpdate
+            ? "Wir haben unsere AGB angepasst. Bitte stimmen Sie der neuen Fassung zu, um weiterzuarbeiten."
+            : "Bevor Sie Zeugnisse erstellen, bitten wir Sie, unseren AGB zuzustimmen."}{" "}
           Wir speichern, welche Fassung Sie wann angenommen haben.
         </p>
+
+        {isUpdate && TERMS_CHANGES.length > 0 && (
+          <div className="mt-8 rounded-md border border-ink-200 bg-canvas p-4">
+            <h2 className="text-[13px] font-medium text-ink-900">
+              Was sich geändert hat
+            </h2>
+            <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[13px] leading-relaxed text-ink-700">
+              {TERMS_CHANGES.map((change) => (
+                <li key={change}>{change}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <div className="mt-10">
           <TermsAcceptForm version={TERMS_VERSION} label={TERMS_LABEL} next={safeNext} />

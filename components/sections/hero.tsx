@@ -8,7 +8,7 @@ const trustBadges = [
   "Original online prüfbar",
   "Klartext-Zeugnisanalyse",
   "Für KMU, HR & Recruiter",
-  "Kostenlos erstellen",
+  "In der Pilotphase kostenlos",
 ];
 
 export function Hero() {
@@ -45,8 +45,10 @@ export function Hero() {
              * unverändert», ohne Treffer «Nicht in Datenbank» mit drei
              * möglichen Gründen. Die Prüfung braucht das PDF, darum kein
              * «sofort» und keine Zusage für Scans oder Papier.
-             * «kostenlos» hängt nur an der Erstellung (Preisseite CHF 0); die
-             * Prüfung kostet nach der Beta CHF 19.90, darum ein eigener Satz.
+             * «kostenlos» hängt nur an der Erstellung (Preisseite CHF 0) und
+             * gilt bis zum Ende der Pilotphase (siteConfig.pilot), darum steht
+             * das Datum dabei. Die Prüfung kostet nach der Beta CHF 19.90,
+             * darum ein eigener Satz.
              */}
             <span className="text-[12px] font-medium text-petrol-100">
               Schweizer Zeugnispraxis · Änderungen erkennbar
@@ -63,7 +65,8 @@ export function Hero() {
 
           <p className="mt-6 max-w-xl text-[16.5px] leading-relaxed text-petrol-100">
             Die Führungskraft beurteilt, zeugnio formuliert daraus das Zeugnis.
-            Die Erstellung ist kostenlos. Wer das PDF später auf zeugnio.ch
+            Die Erstellung ist bis {siteConfig.pilot.endLabel} kostenlos. Wer
+            das PDF später auf zeugnio.ch
             hochlädt, sieht, ob es unverändert einem registrierten Original
             entspricht.
           </p>

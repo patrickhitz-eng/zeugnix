@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { RETENTION } from "@/lib/retention";
+import { siteConfig } from "@/lib/site-config";
 import { ALLES_SCHWEIZ, ANMELDUNG, AUSLANDZUGRIFF_NINE, MAIL } from "@/lib/legal/hosting-phase";
 
 /*
@@ -158,10 +159,14 @@ const faqs: Faq[] = [
     ),
   },
   {
-    q: "Was kostet zeugnio nach der Beta?",
+    q: "Was kostet zeugnio?",
     a: (
       <>
-        Das Erstellen von Zeugnissen ist kostenlos und bleibt es. Echtheit
+        Das Erstellen von Zeugnissen ist in der Pilotphase bis{" "}
+        {siteConfig.pilot.endLabel} kostenlos. Preise für die Zeit danach
+        kündigen wir mindestens {siteConfig.pilot.noticeDays} Tage vorher an.
+        Sie gelten erst, wenn Sie ihnen in der App zugestimmt haben, und für
+        bereits erstellte Zeugnisse zahlen Sie nachträglich nichts. Echtheit
         prüfen, Zeugnisanalyse und Premium-Prüfung sind während der Beta
         kostenlos, danach kosten sie regulär CHF 19.90, CHF 29.90 und CHF 39.90.
         Den Wechsel kündigen wir vorher an. Ein Firmenpaket für viele Prüfungen
