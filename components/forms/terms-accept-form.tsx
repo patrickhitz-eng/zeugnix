@@ -63,7 +63,15 @@ export function TermsAcceptForm({
           >
             AGB
           </Link>{" "}
-          in der Fassung vom {label} gelesen und nehme sie an.
+          in der Fassung vom {label} mit dem{" "}
+          <Link
+            href="/legal/avv"
+            target="_blank"
+            className="font-medium text-petrol-700 underline underline-offset-2"
+          >
+            Auftragsbearbeitungsvertrag
+          </Link>{" "}
+          gelesen und nehme sie an.
         </span>
       </label>
 

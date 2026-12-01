@@ -29,6 +29,7 @@ const groups = [
       { href: "/legal/imprint", label: "Impressum" },
       { href: "/legal/privacy", label: "Datenschutz" },
       { href: "/legal/terms", label: "AGB" },
+      { href: "/legal/avv", label: "Auftragsbearbeitung (AVV)" },
       { href: "/verify#disclaimer", label: "Hinweis zur Verifikation" },
     ],
   },
