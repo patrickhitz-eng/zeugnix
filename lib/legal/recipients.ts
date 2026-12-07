@@ -20,7 +20,9 @@ import { ANMELDUNG, AUSLANDZUGRIFF_NINE, MAIL } from "@/lib/legal/hosting-phase"
  * Sicherungen (B3, seit 25.11.2026, deploy/nine/b3-zweitkopie.md): stündlich
  * verschlüsselt auf dem Server (14 Tage) und als Zweitkopie im nine Object
  * Storage, Rechenzentrum es34 in Rümlang (Bucket advisori-zeugnio-bucket);
- * dazu nines tägliche Serversicherung (10 Tage). Die Zweitkopie bleibt
+ * dazu nines tägliche Serversicherung (7 Tage; nines nächtliche DB-Dumps liegen
+ * 10 Tage auf dem Server, ein gelöschter Eintrag ist damit nach spätestens 17
+ * Tagen aus nines Sicherungen, SVC-119656, 30.11.2026). Die Zweitkopie bleibt
  * höchstens 56 Tage plus 14 Tage als alte Version, also rund zehn Wochen
  * (Datenschutzerklärung Abschnitt 6, AVV § 10.2 und Anhang 2). Ändert sich die
  * Aufbewahrung, dort und in der FAQ nachziehen.
