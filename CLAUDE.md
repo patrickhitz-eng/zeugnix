@@ -33,6 +33,7 @@ Schweizer Arbeitszeugnis-Plattform. HR erstellt das Zeugnis, die vorgesetzte Per
 - **DNS-Zone:** bei Infomaniak, seit 27.11.2026 auf `nsany1/nsany2.infomaniak.com` (nicht mehr `ns11/ns12`). Immer bei den delegierten Servern messen. CAA erlaubt nur Let's Encrypt.
 - **`public/.well-known/security.txt`** läuft am 1.11.2027 ab (`Expires`). Vorher erneuern.
 - **Nie Secrets ausgeben,** auch nicht per `awk` auf `.env.local`. Prüfen geht über `npm run check:env`.
+- **Prod-DB für Claude nur über Kennzahlen:** Rolle `zeugnio_auswertung` per SSH-Tunnel, liest nur Schema `auswertung` (Aggregate, keine Personendaten). Ablauf: `deploy/nine/db-zugang-auswertung.md`. Sichten nie in `public` (anon bekäme SELECT); neue Funktionen sind seit 047 nicht mehr für PUBLIC frei, also Rechte für authenticated/anon ausdrücklich vergeben.
 
 ## Hub
 

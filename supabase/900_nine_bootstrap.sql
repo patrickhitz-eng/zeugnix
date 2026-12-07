@@ -229,7 +229,11 @@ grant execute on function auth.uid()   to anon, authenticated, service_role;
 grant execute on function auth.role()  to anon, authenticated, service_role;
 grant execute on function auth.email() to anon, authenticated, service_role;
 grant execute on function auth.jwt()   to anon, authenticated, service_role;
-grant execute on function public.debug_whoami() to anon, authenticated, service_role;
+-- debug_whoami seit 047 (07.12.2026) nicht mehr für anon: verrät session_user
+-- und search_path, und postgrest-probe.mjs braucht sie nur als authenticated
+-- und service_role.
+revoke execute on function public.debug_whoami() from public, anon;
+grant execute on function public.debug_whoami() to authenticated, service_role;
 
 -- Kein GRANT auf die Funktionen in `extensions`. uuid-ossp und pgcrypto sind
 -- «trusted»: Legt ein Nicht-Superuser sie an, läuft ihr Installationsskript als

@@ -24,11 +24,13 @@
 //   openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:backup.key -in DATEI.enc | gunzip > auszug.sql
 //
 // WICHTIG BEIM ZURUECKSPIELEN: Der Auszug enthaelt Eigentuemer und Rechte. Das ist Absicht -
-// die Tabellen gehoeren service_role, und nur darueber umgeht die Anwendung die
-// Zeilensicherheit. Ein Auszug mit --no-owner waere unbrauchbar: die Anwendung wuerde nach dem
-// Zurueckspielen leere Ergebnisse liefern, ohne einen einzigen Fehler zu melden. Vor dem
-// Zurueckspielen in eine leere Datenbank darum zuerst supabase/900_nine_bootstrap.sql
-// einspielen, damit die Rollen existieren.
+// die Tabellen gehoeren der Schreibrolle nmd_zeugnio_rw, und die Regeln service_role_alles
+// (901) sowie die Rechte fuer anon, authenticated und service_role stecken im Auszug. Ein
+// Auszug mit --no-owner oder --no-acl waere unbrauchbar: die Anwendung wuerde nach dem
+// Zurueckspielen leere Ergebnisse oder "permission denied" liefern, und die SECURITY-DEFINER-
+// Funktionen liefen unter der falschen Eigentuemerin. Vor dem Zurueckspielen in eine leere
+// Datenbank darum zuerst supabase/900_0_nine_rollen.sql (als pgadmin) einspielen, damit die
+// Rollen existieren, seit 07.12.2026 auch 911_0_auswertung_rolle.sql.
 import { spawn } from "node:child_process";
 import { createHash, createHmac } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";

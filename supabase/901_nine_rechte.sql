@@ -83,6 +83,37 @@
 -- Auch dieses Literal steht an ZWEI Stellen (Abschnitt 2 und Abschnitt 4).
 
 -- ----------------------------------------------------------------------------
+-- 0) Keine View in public ohne security_invoker (seit 07.12.2026)
+-- ----------------------------------------------------------------------------
+-- Eine solche View liest mit den Rechten der Schreibrolle, also an der
+-- Zeilensicherheit vorbei, und anon bekommt SELECT auf sie: sofort beim
+-- Anlegen über das Vorgaberecht aus Abschnitt 3, sonst spätestens in
+-- Abschnitt 2. Über die Daten-API wäre sie für jeden lesbar.
+-- 901 kann das Anlegen nicht verhindern, aber es bricht hier ab, BEVOR es
+-- weitere Rechte vergibt, und macht den Fehler damit beim nächsten Lauf laut
+-- (nach jeder Migration mit neuer Tabelle Pflicht, siehe Abschnitt 3).
+-- Abhilfe: die View löschen oder `alter view … set (security_invoker = true)`.
+-- Auswertungen gehören ins Schema auswertung (911), das PostgREST nicht
+-- ausliefert.
+do $$
+declare
+  n int;
+begin
+  select count(*) into n
+    from pg_class c join pg_namespace ns on ns.oid = c.relnamespace
+   where ns.nspname = 'public'
+     and c.relkind in ('v', 'm')   -- eine materialisierte View umgeht RLS immer
+     and coalesce((select option_value from pg_options_to_table(c.reloptions)
+                    where option_name = 'security_invoker'), 'false') not in ('true', 'on');
+  if n > 0 then
+    raise exception
+      '% View(s) in public ohne security_invoker. anon könnte sie über die '
+      'Daten-API lesen, an der Zeilensicherheit vorbei. Siehe 903 Abschnitt 7.', n;
+  end if;
+end
+$$;
+
+-- ----------------------------------------------------------------------------
 -- 1) Regel für service_role auf jeder Tabelle mit Zeilensicherheit
 -- ----------------------------------------------------------------------------
 -- Ein Hinweis für später: Heute gibt es keine Views. Kommt einmal eine hinzu,
@@ -253,6 +284,7 @@ begin
   end if;
 end
 $$;
+
 
 -- ----------------------------------------------------------------------------
 -- Fertig. Nächster Schritt: 902_auth_bridge.sql, danach 903_nine_verify.sql.
