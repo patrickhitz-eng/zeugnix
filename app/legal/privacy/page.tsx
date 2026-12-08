@@ -31,8 +31,12 @@ export const metadata = { title: "Datenschutz" };
  *
  * 30.11.2026: Abschnitt 7 nennt, dass man Cookies ablehnen kann (Art. 45c
  * lit. b FMG verlangt diesen Hinweis, nicht nur die Information).
+ *
+ * 8.12.2026: Abschnitt 6 nennt die Frist der Webserver-Protokolle. nine hat
+ * sie am 7.12.2026 für den ganzen Server auf 7 Tage gestellt (SVC-119656),
+ * vorher 90 Tage. Sie liegen nicht in nines Tagessicherung.
  */
-const UPDATED = "30. November 2026";
+const UPDATED = "8. Dezember 2026";
 
 const OWN_LOGIN = ANMELDUNG === "nine";
 
@@ -274,7 +278,8 @@ export default function Page() {
                   Einladungs- und Freigabelinks laufen nach 14 Tagen ab.
                 </li>
                 <li>
-                  Die Protokolle unserer Anwendung löschen wir nach 14 Tagen.
+                  Die Protokolle unserer Anwendung löschen wir nach 14 Tagen,
+                  die Protokolle des Webservers nach 7 Tagen.
                 </li>
               </ul>
               <p>
