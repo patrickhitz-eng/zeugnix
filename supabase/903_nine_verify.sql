@@ -190,7 +190,32 @@ select 'ensure_auth_user',
        has_function_privilege('authenticated', 'public.ensure_auth_user(uuid,text)', 'EXECUTE'),
        has_function_privilege('service_role', 'public.ensure_auth_user(uuid,text)', 'EXECUTE')
  where exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                where n.nspname = 'public' and p.proname = 'ensure_auth_user');
+                where n.nspname = 'public' and p.proname = 'ensure_auth_user')
+-- Seit 047 (07.12.2026): beide nicht mehr für anon.
+union all
+select 'zeugnio_user_in_company_org (anon f)',
+       has_function_privilege('anon', 'public.zeugnio_user_in_company_org(uuid,uuid)', 'EXECUTE'),
+       has_function_privilege('authenticated', 'public.zeugnio_user_in_company_org(uuid,uuid)', 'EXECUTE'),
+       has_function_privilege('service_role', 'public.zeugnio_user_in_company_org(uuid,uuid)', 'EXECUTE')
+ where to_regprocedure('public.zeugnio_user_in_company_org(uuid,uuid)') is not null
+union all
+select 'debug_whoami (anon f)',
+       has_function_privilege('anon', 'public.debug_whoami()', 'EXECUTE'),
+       has_function_privilege('authenticated', 'public.debug_whoami()', 'EXECUTE'),
+       has_function_privilege('service_role', 'public.debug_whoami()', 'EXECUTE')
+ where to_regprocedure('public.debug_whoami()') is not null;
+
+\echo '    Funktionen in public, die anon ausführen darf (zur Durchsicht).'
+\echo '    Erwartet seit 047: nur die Hilfsfunktionen der Zeilenregeln (zeugnio_*),'
+\echo '    keine RPC, die Daten zurückgibt oder schreibt.'
+select p.oid::regprocedure as funktion, p.prosecdef as security_definer
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public'
+   and has_function_privilege('anon', p.oid, 'EXECUTE')
+   and p.prorettype <> 'trigger'::regtype   -- Triggerfunktionen sind per RPC nicht aufrufbar
+   and not exists (select 1 from pg_depend d
+                    where d.objid = p.oid and d.deptype = 'e')
+ order by 1;
 
 \echo
 \echo '=== 10  Trigger auf auth.users  (muss on_auth_user_created zeigen) ==='

@@ -197,6 +197,11 @@ begin
   -- Die Mitgliedschaft fremder Konten lässt sich nicht erfragen.
   if public.zeugnio_company_org_has_user('10000000-0000-0000-0000-0000000000c9', '10000000-0000-0000-0000-0000000000ff') then
     raise exception 'FEHLER: Mitgliedschaft in einer fremden Organisation darf nicht erkennbar sein'; end if;
+  -- 047: dasselbe für die ältere Funktion aus 035, die die Einfügeregel nutzt.
+  if public.zeugnio_user_in_company_org('10000000-0000-0000-0000-0000000000c9', '10000000-0000-0000-0000-0000000000ff') then
+    raise exception 'FEHLER: zeugnio_user_in_company_org verrät Mitgliedschaft in fremder Organisation'; end if;
+  if not public.zeugnio_user_in_company_org(c1, '10000000-0000-0000-0000-0000000000b6') then
+    raise exception 'FEHLER: zeugnio_user_in_company_org muss die eigene Organisation beantworten'; end if;
   -- HR-Leitung vergeben: nein.
   begin
     update public.company_members set access_role = 'hr_leitung'
