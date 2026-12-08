@@ -264,10 +264,18 @@ for (const name of pending) {
   // Nur für das Anlegen nötig, nicht im Betrieb: PostgreSQL merkt sich den Vorgabewert
   // einer Spalte als aufgelösten Ausdruck mit der Objektkennung der Funktion. Beim
   // späteren INSERT wird der Name nicht erneut gesucht.
+  //
+  // Unter Windows (lokale Testdatenbank, scripts/testdb.mjs) geht ein absoluter Pfad mit
+  // Backslashes nicht: psql liest «\» im Argument von \i als Escape und meldet
+  // «C:: Permission denied». Dort steht darum der Pfad relativ zum Arbeitsordner und mit
+  // «/». psql läuft im selben Ordner wie dieses Skript. Auf Linux (advisori01) bleibt der
+  // absolute Pfad wie bisher.
+  const includePath =
+    process.platform === "win32" ? path.relative(process.cwd(), file).split(path.sep).join("/") : file;
   const sql = `
 begin;
 set local search_path to public, extensions;
-\\i ${file}
+\\i ${includePath}
 insert into public.schema_migrations (filename, checksum) values ('${name}', '${checksum(name)}');
 commit;
 `;
