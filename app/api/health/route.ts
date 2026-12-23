@@ -1,10 +1,8 @@
-import { existsSync } from "node:fs";
-import path from "node:path";
-
 import { NextResponse, type NextRequest } from "next/server";
 
 import { createServiceClient } from "@/lib/db/supabase-server";
 import { dataApiTarget } from "@/lib/db/rest-rewrite";
+import { checkEnv, checkFonts, checkSigning } from "@/lib/health/checks";
 import { hasBearerSecret } from "@/lib/secret-compare";
 
 /**
@@ -57,38 +55,6 @@ async function checkData(): Promise<string> {
     console.error("[health] Datenzugriff nicht möglich:", error);
     return "nicht erreichbar";
   }
-}
-
-function checkFonts(): string {
-  const dir = path.join(process.cwd(), "public", "fonts");
-  const missing = ["Inter-Regular.ttf", "Inter-Bold.ttf"].filter(
-    (name) => !existsSync(path.join(dir, name)),
-  );
-  return missing.length === 0 ? "ok" : `fehlen (${missing.length} von 2)`;
-}
-
-function checkEnv(): string {
-  // Seit B2 (keine Supabase-Variablen mehr): Daten-API, Anmeldung und Mail. Ohne
-  // RESEND_API_KEY kommt keine Anmelde-Mail an, und niemand kann sich anmelden.
-  const required = [
-    "DATA_API_URL",
-    "DATA_API_JWT_SECRET",
-    "ZEUGNIO_AUTH_SECRET",
-    "RESEND_API_KEY",
-    "NEXT_PUBLIC_SITE_URL",
-    "CRON_SECRET",
-  ];
-  // Leer angelegte Variablen sind die gemeinste Falle: sie sehen gesetzt aus, und eine
-  // Prüfung mit `in process.env` würde sie durchlassen.
-  const missing = required.filter((name) => !process.env[name]?.trim());
-  if (missing.length > 0) return `unvollständig (${missing.join(", ")})`;
-  return "ok";
-}
-
-function checkSigning(): string {
-  // Fehlt der Schlüssel, läuft alles weiter — nur ohne Signatur (voller Bestandsschutz,
-  // siehe lib/crypto/signing.ts). Das ist kein Fehler, aber im Betrieb ein Befund.
-  return process.env.ZEUGNIO_SIGNING_PRIVATE_KEY?.trim() ? "ok" : "kein Schlüssel gesetzt";
 }
 
 /** "eigene" (PostgREST auf derselben Maschine), "andere Adresse" oder "fehlt". */

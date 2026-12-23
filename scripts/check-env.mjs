@@ -216,6 +216,27 @@ if (!cronSecret) {
   errors.push("CRON_SECRET ist zu kurz (mindestens 24 Zeichen). Erzeugen mit: openssl rand -base64 32");
 }
 
+// --- Produkt-Cockpit ---------------------------------------------------------------------
+// GET /internal/metrics gibt dem Cockpit auf demselben Server Zählwerte, nur mit diesem
+// Token (lib/cockpit/gate.ts). Fehlt er, bleibt die Adresse zu und der Rest der App läuft
+// weiter. Hat er die falsche Form, bleibt sie ebenfalls zu, obwohl jemand sie öffnen
+// wollte, und das Cockpit bekommt keine Zahlen. Das Muster ist dasselbe wie
+// TOKEN_PATTERN in lib/cockpit/gate.ts (32 Zufallsbytes als base64url sind 43 Zeichen);
+// test:cockpit hält es dort fest. Geprüft wird der Wert so, wie die App ihn liest, ohne
+// Leerzeichen abzuschneiden.
+const cockpitToken = env.COCKPIT_TOKEN;
+if (!cockpitToken?.trim()) {
+  warnings.push(
+    "COCKPIT_TOKEN fehlt: Cockpit-Zahlen geschlossen (/internal/metrics antwortet wie eine " +
+      "unbekannte Adresse).",
+  );
+} else if (!/^[A-Za-z0-9_-]{43,}$/.test(cockpitToken)) {
+  errors.push(
+    "COCKPIT_TOKEN hat die falsche Form (mindestens 43 Zeichen aus A-Z, a-z, 0-9, _ und -). " +
+      "Erzeugen mit: node -e \"console.log(require('crypto').randomBytes(32).toString('base64url'))\"",
+  );
+}
+
 // --- Logos ------------------------------------------------------------------------------
 const uploadDir = nonEmpty("ZEUGNIO_UPLOAD_DIR");
 if (uploadDir && !onVercel) {
