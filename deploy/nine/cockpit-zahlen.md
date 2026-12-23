@@ -177,6 +177,14 @@ foreach ($p in "/internal/metrics", "/internal/metricz") { curl.exe -s -o NUL -w
 
 Erwartet: zwei Zeilen mit `404` und derselben Grösse in Bytes. Die Vergleichsadresse `/internal/metricz` gibt es nicht; sie ist gleich lang, weil die 404-Seite die aufgerufene Adresse mitführen kann.
 
+**c2) Jeder Weg über nginx setzt `X-Real-IP`.** Die Sperre gegen Anfragen von aussen verlässt sich darauf. Der Befehl listet jede nginx-Datei, die auf Port 3010 zeigt, mit der Zahl ihrer `X-Real-IP`-Zeilen:
+
+```bash
+for f in $(grep -l ':3010' /etc/nginx/user-vhosts/*.conf); do printf '%s ' "$f"; grep -c 'proxy_set_header *X-Real-IP *\$remote_addr' "$f"; done
+```
+
+Erwartet: jede Zeile endet mit `1` oder mehr. Endet eine mit `0`, oder ist der Ordner für `www-zeugnio` nicht lesbar, das melden. Der Token schützt dann weiter, aber die zweite Sperre fehlt auf diesem Weg.
+
 **d) Anmeldungen werden gezählt.** Einmal bei https://zeugnio.ch anmelden, mit Code oder Link per Mail. Dann auf dem Server:
 
 ```bash
