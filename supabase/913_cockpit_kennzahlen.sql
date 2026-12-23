@@ -50,8 +50,11 @@
 -- einer Transaktion: Bricht etwas ab, ist nichts eingespielt.
 --
 -- RÜCKWEG: Ohne COCKPIT_TOKEN in der Anwendung ist /internal/metrics zu.
--- Funktion und Tabelle schaden nicht. Den Trigger allein entfernt
---   drop trigger if exists trg_zaehle_anmeldung on auth.sessions;
+-- Funktion und Tabelle schaden nicht. Den Trigger allein schaltet aus, ohne
+-- Leser oder die Sicherung aufzuhalten (SHARE ROW EXCLUSIVE statt ACCESS EXCLUSIVE):
+--   set lock_timeout = '5s';
+--   alter table auth.sessions disable trigger trg_zaehle_anmeldung;
+-- Wieder ein mit «enable trigger». Ablauf: deploy/nine/cockpit-zahlen.md.
 --
 -- Test: scripts/test-cockpit-kennzahlen.sql gegen eine Wegwerf-Datenbank.
 -- ============================================================================

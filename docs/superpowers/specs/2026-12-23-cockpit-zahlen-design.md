@@ -129,7 +129,7 @@ Vertrag Fassung 1 (Cockpit-Entwurf 5.3), ohne `security`:
 
 ### 5.8 Auslieferung (Kurzform, Einzelheiten im Plan)
 
-1. Silvan erzeugt einen Token und trägt denselben Wert in zeugnio (`COCKPIT_TOKEN`) und im Cockpit (`COCKPIT_TOKEN_ZEUGNIO`) ein.
+1. Silvan erzeugt einen Token und trägt ihn in zeugnio als `COCKPIT_TOKEN` ein. Denselben Wert trägt er in Schritt 3 im Cockpit als `COCKPIT_TOKEN_ZEUGNIO` ein.
 2. zeugnio: `~/kit/deploy.sh zeugnio main`, dann 913 per psql aus dem ausgelieferten Release einspielen, PostgREST neu laden, prüfen. (Berichtigt am 23.12.2026: zuerst ausliefern, damit 913 aus genau dem Stand kommt, der läuft. Einzelheiten in `deploy/nine/cockpit-zahlen.md`.)
 3. Cockpit: ausliefern, prüfen, Kachel und Detailseite abnehmen.
 4. Rollback, in dieser Reihenfolge: zuerst das Cockpit zurück auf den vorherigen Stand (Quelle wieder `health`), sonst meldet es zeugnio als ausgefallen. zeugnio: Ohne Token ist die Adresse zu. Die Funktion und die Tagestabelle schaden nicht, der Trigger lässt sich einzeln entfernen.

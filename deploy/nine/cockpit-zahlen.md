@@ -123,7 +123,7 @@ cd "$HOME/zeugnio/current" && psql -w -h 127.0.0.1 -U nmd_zeugnio -d nmd_zeugnio
 
 Erwartet: kein `ERROR`. 913 darf mehrfach laufen; ein zweiter Lauf zählt die Anmeldungen nicht doppelt.
 
-Bricht der Lauf mit `canceling statement due to lock timeout` ab, war die Tabelle der Sitzungen gerade durch eine andere Arbeit belegt, etwa die stündliche Sicherung. 913 wartet höchstens fünf Sekunden und gibt dann auf, damit Anmeldungen nie hinter ihm anstehen. Es ist nichts geändert; den Befehl einfach nochmals ausführen.
+Bricht der Lauf mit `canceling statement due to lock timeout` ab, schrieb gerade eine andere Transaktion in die Tabelle der Sitzungen, etwa eine Anmeldung oder das Aufräumen alter Sitzungen. 913 wartet höchstens fünf Sekunden auf die Sperre und gibt dann auf, damit neue Anmeldungen nicht länger anstehen. Es ist nichts geändert; den Befehl nochmals ausführen. Bricht er auch beim dritten Mal ab, anhalten und melden.
 
 PostgREST hält das Schema im Zwischenspeicher. Ohne Neuladen kennt die Daten-API die neue Funktion nicht:
 
@@ -158,7 +158,7 @@ ueber nginx: 404
 
 `accounts` und `Organisationen` sind grösser als 0, denn es gibt schon Konten und Organisationen. Steht bei einem der beiden `0`, hier anhalten und melden: Dann sieht die Funktion die Tabellen nicht, und das Cockpit zeigt falsche Nullen.
 
-Steht in der ersten Zeile ein Fehler von `JSON.parse`, kam keine Zahlenantwort. Dann den Statuscode ansehen (wieder mit `read -rs WERT` davor und `unset WERT` danach):
+Steht in der ersten Zeile eine Fehlermeldung von node (etwa `SyntaxError` oder `TypeError`), kam keine Zahlenantwort. Dann den Statuscode ansehen (wieder mit `read -rs WERT` davor und `unset WERT` danach):
 
 ```bash
 read -rs WERT; printf 'header = "Authorization: Bearer %s"\n' "$WERT" | curl -s -K - -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3010/internal/metrics; unset WERT
@@ -166,6 +166,7 @@ read -rs WERT; printf 'header = "Authorization: Bearer %s"\n' "$WERT" | curl -s 
 
 Was der Code bedeutet:
 
+- `000`: zeugnio antwortet auf Port 3010 gar nicht. `pm2 status zeugnio` zeigt, ob die App läuft.
 - `404`: Der Token in der `.env` passt nicht zum eingefügten Wert, oder er hat nicht die richtige Form (Schritt 2).
 - `503`: Die Datenbankfunktion fehlt (Schritt 4 samt Neuladen), oder die Antwort der Datenbank hatte nicht die erwartete Form. Das Log nennt nur einen Fehlercode:
 
@@ -201,7 +202,7 @@ Dann einmal bei https://zeugnio.ch anmelden, mit Code oder Link per Mail, und au
 psql -w -X -h 127.0.0.1 -U nmd_zeugnio -d nmd_zeugnio -c "select tag, anzahl from auth.anmeldungen_pro_tag order by tag desc limit 3"
 ```
 
-Erwartet: Die Zeile von heute ist um 1 höher als vor der Anmeldung. Gibt es heute noch keine Zeile, steht sie jetzt mit `1` da.
+Erwartet: Die Zeile von heute ist mindestens um 1 höher als vor der Anmeldung (mehr, wenn sich in der Zwischenzeit noch jemand angemeldet hat). Gibt es heute noch keine Zeile, steht sie jetzt mit `1` da.
 
 ## Schritt 6: Cockpit
 
@@ -209,9 +210,9 @@ Erst wenn Schritt 5 a) bis d) stimmen, das Claude melden. Claude mergt dann den 
 
 ## Der Weg zurück
 
-Die drei Wege sind unabhängig. Jeder lässt die Daten in der Datenbank, wie sie sind.
+Es gibt drei Wege. Sie sind unabhängig und lassen die Daten in der Datenbank, wie sie sind. Die ersten beiden schliessen die Adresse, der dritte stellt nur das Zählen ab.
 
-**Zuerst das Cockpit**, falls es zeugnio schon mit Zahlen liest (Schritt 6 erledigt). Sonst meldet es zeugnio als ausgefallen, sobald die Adresse hier zu ist. Als `www-cockpit`, wie im Fahrplan des Cockpits, Teil B:
+**Vor den ersten beiden Wegen zuerst das Cockpit**, falls es zeugnio schon mit Zahlen liest (Schritt 6 erledigt). Sonst meldet es zeugnio als ausgefallen, sobald die Adresse hier zu ist. Für den dritten Weg ist das nicht nötig, die Adresse bleibt offen. Als `www-cockpit`, wie im Fahrplan des Cockpits, Teil B:
 
 ```bash
 "$HOME/kit/deploy.sh" cockpit --rollback
@@ -231,13 +232,17 @@ sed -i '/^COCKPIT_TOKEN=/d' "$HOME/zeugnio/shared/.env" && pm2 restart zeugnio
 
 Die Datenbank bleibt dabei, wie sie ist. Das stört die vorherige Version nicht: Sie ruft die neue Funktion nie auf, und der Trigger zählt nur mit.
 
-**Den Trigger abstellen**, falls Anmeldungen klemmen und der Verdacht auf ihn fällt:
+**Den Trigger abstellen**, falls Anmeldungen klemmen und der Verdacht auf ihn fällt. Der Befehl schaltet ihn aus, ohne ihn zu löschen. Er wartet höchstens fünf Sekunden auf eine Sperre und hält dabei niemanden auf, der nur liest, auch nicht die Sicherung. Bei `lock timeout` einfach nochmals ausführen:
 
 ```bash
-psql -w -X -h 127.0.0.1 -U nmd_zeugnio -d nmd_zeugnio -v ON_ERROR_STOP=1 -c "drop trigger if exists trg_zaehle_anmeldung on auth.sessions"
+psql -w -X -h 127.0.0.1 -U nmd_zeugnio -d nmd_zeugnio -v ON_ERROR_STOP=1 -c "set lock_timeout = '5s'" -c "alter table auth.sessions disable trigger trg_zaehle_anmeldung"
 ```
 
-Danach zählt zeugnio keine Anmeldungen mehr, sonst ändert sich nichts. Ein späterer Lauf von 913 legt den Trigger wieder an.
+Danach zählt zeugnio keine Anmeldungen mehr, sonst ändert sich nichts. Wieder einschalten:
+
+```bash
+psql -w -X -h 127.0.0.1 -U nmd_zeugnio -d nmd_zeugnio -v ON_ERROR_STOP=1 -c "set lock_timeout = '5s'" -c "alter table auth.sessions enable trigger trg_zaehle_anmeldung"
+```
 
 ## Datenschutz
 
