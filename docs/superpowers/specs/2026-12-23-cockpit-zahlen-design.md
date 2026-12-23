@@ -28,7 +28,7 @@ zeugnio ist in der Pilotphase (kostenlos bis 31.3.2027). Silvan will im Produkt-
 
 ## 3. Rahmen aus dem Code
 
-- Die App lauscht nur auf `127.0.0.1:3010` (`deploy/nine/ecosystem.config.cjs`). Von aussen kommt man nur über nines nginx, und der setzt `X-Real-IP` (`lib/client-ip.ts`). Eine Anfrage ohne `X-Real-IP` und ohne `X-Forwarded-For` kommt also vom Server selbst.
+- Die App lauscht nur auf `127.0.0.1:3010` (`deploy/nine/ecosystem.config.cjs`). Von aussen kommt man nur über nines nginx, und der setzt `X-Real-IP` (`lib/client-ip.ts`). nginx setzt `X-Real-IP $remote_addr` und hängt die Adresse an `X-Forwarded-For` an (`docs/nginx/zeugnio.ch.conf`). Next.js 15.5.29 setzt `X-Forwarded-For` selbst auf die Absender-Adresse, wenn der Kopf fehlt (`base-server.js`). Eine Anfrage ohne `X-Real-IP`, deren `X-Forwarded-For` fehlt oder genau eine Loopback-Adresse ist, kommt also vom Server selbst. (Berichtigt am 23.12.2026 nach der Prüfung von Aufgabe 2; die erste Fassung verlangte «ohne `X-Forwarded-For`», das hätte die Adresse nie geöffnet.)
 - Die App liest Daten nur über PostgREST, und PostgREST liefert nur das Schema `public` aus. Die Tabellen in `auth` sind für alle Rollen der App gesperrt. Zugriff gibt es nur über Funktionen mit `security definer`, die nur `service_role` ausführen darf (Muster `supabase/906_auth_eigen.sql`).
 - Sitzungen (`auth.sessions`) löscht `auth_cleanup()` nach Ablauf (14 Tage, 910), Anmelde-Anforderungen nach 24 Stunden. Eine fortlaufende Zahl der Anmeldungen gibt es darum heute nicht.
 - Die Löschfunktion (036) entfernt Konten und Zeugnisse. Ein gelöschtes, ausgestelltes Zeugnis bleibt als Eintrag ohne Personendaten in `certificate_register`, ein gelöschtes Konto als Zeile mit `scope = 'account'` in `deletion_log`.
@@ -92,19 +92,17 @@ Vertrag Fassung 1 (Cockpit-Entwurf 5.3), ohne `security`:
 
 ### 5.4 Die Adresse `/internal/metrics`
 
-- Route `app/internal/metrics/route.ts`, nur `GET`, immer dynamisch, `Cache-Control: no-store`.
-- **Schutz in der Middleware**, die vor jeder Route läuft. Durchgelassen wird nur, wenn alles stimmt:
+- **Keine Route-Datei.** Die Middleware, die vor jeder Seite läuft, beantwortet die erlaubte Anfrage selbst (`lib/cockpit/metrics-response.ts`), mit `Cache-Control: no-store`. Erlaubt ist eine Anfrage nur, wenn alles stimmt:
   - Methode `GET`,
-  - weder `X-Real-IP` noch `X-Forwarded-For` (auch nicht leer),
+  - kein `X-Real-IP` (auch nicht leer), und `X-Forwarded-For` fehlt oder ist genau `127.0.0.1`, `::1` oder `::ffff:127.0.0.1` (keine Liste, nicht leer),
   - `COCKPIT_TOKEN` ist gesetzt und gültig (mindestens 43 Zeichen aus `A–Z a–z 0–9 _ -`, das sind 32 Zufallsbytes),
   - der Kopf `Authorization: Bearer …` passt, zeitkonstant verglichen (`lib/secret-compare.ts`).
-- **Alles andere** wird in der Middleware auf eine Adresse umgeleitet, die es nicht gibt. Der Aufrufer bekommt dieselbe 404-Seite wie bei jeder unbekannten Adresse, auch bei `OPTIONS` und `HEAD`, ohne Log-Zeile.
-- **Die Route prüft dasselbe noch einmal** (zweite Schicht, falls die Middleware einmal nicht greift) und antwortet dann ebenfalls mit 404.
+- **Alles andere** läuft durch die Middleware wie jede unbekannte Adresse, mit derselben Sitzungsprüfung (ein ungültiges Sitzungs-Cookie wird gleich gelöscht). Weil es unter `/internal/metrics` keine Seite und keine Route gibt, ist die Adresse dann tatsächlich unbekannt: dieselbe 404-Seite, dieselben Köpfe, auch bei `OPTIONS` und `HEAD`, ohne Log-Zeile. Fällt die Middleware einmal aus, antwortet unter der Adresse gar nichts.
 - Fehlt `COCKPIT_TOKEN`, bleibt die Adresse zu, der Rest der App läuft weiter. Ist er ungültig, steht das einmal im Log, nie der Wert.
 - Ergebnis 30 Sekunden im Speicher, eine laufende Abfrage wird geteilt (wie benchmark).
 - **Letzte Schranke vor dem Versand:** Die Antwort wird gegen eine feste Liste erlaubter Schlüssel geprüft (wie `assertCountsOnly` bei benchmark). Ein unbekannter Schlüssel oder ein Wert, der keine Zahl ist, gibt 503.
 - Scheitert die Zählfunktion, lautet die Antwort 503 ohne Einzelheiten. Das Log nennt nur einen Fehlercode, nie die Meldung der Datenbank.
-- In der Middleware läuft `/internal/metrics` durch dieselbe Sitzungsprüfung wie jede unbekannte Adresse und bekommt keine Nonce. Nur so wird auch ein mitgeschicktes, ungültiges Sitzungs-Cookie gleich behandelt wie bei einer unbekannten Adresse (es wird gelöscht). Eine Route allein reicht nicht: `notFound()` gibt dort eine leere 404 statt der 404-Seite, und `OPTIONS` beantwortet Next.js selbst mit 204 (nachgelesen in Next 15.5.29).
+- **Warum so (berichtigt am 23.12.2026, nach der Prüfung am laufenden Server):** Eine Route allein verrät sich: `notFound()` gibt dort eine leere 404 statt der 404-Seite, und `OPTIONS` beantwortet Next.js selbst mit 204. Die erste Fassung leitete abgewiesene Anfragen darum in der Middleware auf eine Adresse um, die es nicht gibt. Next.js 15.5.29 schickt bei einer solchen Umleitung aber immer den Kopf `x-middleware-rewrite` mit (bei `RSC: 1` auch `x-nextjs-rewritten-path`), dazu andere Verbindungsköpfe. Die Adresse wäre so von aussen erkennbar gewesen. Ohne Route-Datei gibt es nichts umzuleiten.
 
 ### 5.5 Das Cockpit
 

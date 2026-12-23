@@ -19,6 +19,10 @@ Schweizer Arbeitszeugnis-Plattform. HR erstellt das Zeugnis, die vorgesetzte Per
 - **Seit 20.11.2026:** Produktion auf nine advisori01 (eigenes Postgres 17 + PostgREST, Next.js über pm2/nginx). Seit 23.11. (Cutover B, PR #91) meldet zeugnio selbst an (Code oder Link per Mail über Resend). Seit B2 (Branch `feat/b2-supabase-entfernen`) enthält der Code keinen Supabase-Weg mehr: Datenclient ist `@supabase/postgrest-js` direkt auf `DATA_API_URL`, den Schalter `ZEUGNIO_AUTH` und die Variablen `NEXT_PUBLIC_SUPABASE_*`/`SUPABASE_SERVICE_ROLE_KEY` gibt es nicht mehr. Das Supabase-Projekt ist seit 25.11.2026 gelöscht (Ablauf und Abgleich in `deploy/nine/b2-supabase-loeschen.md`), die Datenschutzerklärung nennt Supabase nicht mehr. Vercel ist seit 21.11. pausiert und seit 23.11. vom Repo getrennt.
   - **Ein Merge nach `main` geht nicht von selbst live.** Deploy auf advisori01 als `www-zeugnio`: `~/kit/deploy.sh zeugnio main`.
   - Migrationen ab 900 werden von Hand auf advisori01 eingespielt (`deploy/nine/`). Der Ordner heisst aus historischen Gründen weiter `supabase/`.
+- **Produkt-Cockpit:** `GET /internal/metrics` liefert dem Cockpit von advisori (`https://cockpit.benchmark-ag.ch`) nur Summen über die ganze Plattform, keine Personendaten und keine Zahl pro Firma.
+  - Antwortet nur lokal auf `127.0.0.1:3010`, nur auf `GET` und nur mit `COCKPIT_TOKEN`. Die Middleware beantwortet diese eine Anfrage selbst (`lib/cockpit/metrics-response.ts`). Es gibt bewusst keine Route-Datei, sonst wäre die Adresse von aussen erkennbar. Alles andere ist eine gewöhnliche unbekannte Adresse. Ohne Token in der `.env` ist die Adresse zu.
+  - Gezählt wird in `public.cockpit_kennzahlen()` (Migration 913, von Hand). Ein Trigger auf `auth.sessions` zählt die Anmeldungen pro Tag in `auth.anmeldungen_pro_tag`.
+  - Entwurf: `docs/superpowers/specs/2026-12-23-cockpit-zahlen-design.md`. Auslieferung und Weg zurück: `deploy/nine/cockpit-zahlen.md`. Tests: `npm run test:cockpit` und `npm run test:cockpit-db`.
 - **Umzug:** in `deploy/nine/`:
   - Ablauf: `cutover-reihenfolge.md`.
   - Ausführliches Runbook: `docs/setup-zeugnio-nine.html`.
