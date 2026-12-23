@@ -104,7 +104,7 @@ Vertrag Fassung 1 (Cockpit-Entwurf 5.3), ohne `security`:
 - Ergebnis 30 Sekunden im Speicher, eine laufende Abfrage wird geteilt (wie benchmark).
 - **Letzte Schranke vor dem Versand:** Die Antwort wird gegen eine feste Liste erlaubter Schlüssel geprüft (wie `assertCountsOnly` bei benchmark). Ein unbekannter Schlüssel oder ein Wert, der keine Zahl ist, gibt 503.
 - Scheitert die Zählfunktion, lautet die Antwort 503 ohne Einzelheiten. Das Log nennt nur einen Fehlercode, nie die Meldung der Datenbank.
-- In der Middleware zählt `/internal/` zu den öffentlichen Pfaden (keine Sitzungsprüfung) und bekommt keine Nonce.
+- In der Middleware läuft `/internal/metrics` durch dieselbe Sitzungsprüfung wie jede unbekannte Adresse und bekommt keine Nonce. Nur so wird auch ein mitgeschicktes, ungültiges Sitzungs-Cookie gleich behandelt wie bei einer unbekannten Adresse (es wird gelöscht). Eine Route allein reicht nicht: `notFound()` gibt dort eine leere 404 statt der 404-Seite, und `OPTIONS` beantwortet Next.js selbst mit 204 (nachgelesen in Next 15.5.29).
 
 ### 5.5 Das Cockpit
 
