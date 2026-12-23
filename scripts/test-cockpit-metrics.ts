@@ -73,7 +73,12 @@ function testGate() {
     method,
     headers: new Headers({ authorization: `Bearer ${T}`, ...headers }),
   });
-  eq("GET mit richtigem Token", cockpitAllowed(req(), T), true);
+  // Next.js setzt `x-forwarded-for` bei jeder Anfrage selbst aus der Verbindung,
+  // eine lokale Abfrage kommt darum mit der Loopback-Adresse an.
+  eq("GET mit richtigem Token", cockpitAllowed(req({ "x-forwarded-for": "127.0.0.1" }), T), true);
+  eq("ohne x-forwarded-for", cockpitAllowed(req(), T), true);
+  eq("x-forwarded-for ::1", cockpitAllowed(req({ "x-forwarded-for": "::1" }), T), true);
+  eq("x-forwarded-for ::ffff:127.0.0.1", cockpitAllowed(req({ "x-forwarded-for": "::ffff:127.0.0.1" }), T), true);
   eq("kein Token gesetzt", cockpitAllowed(req(), undefined), false);
   eq("Token zu kurz, auch wenn der Kopf passt", cockpitAllowed(req({ authorization: "Bearer kurz" }), "kurz"), false);
   eq("falscher Token", cockpitAllowed(req({ authorization: `Bearer ${"x".repeat(43)}` }), T), false);
@@ -84,10 +89,19 @@ function testGate() {
   // nachgebauter Kopf, der den Wert unverändert liefert.
   const raw = { get: () => `Bearer ${T} `, has: (name: string) => name === "authorization" } as unknown as Headers;
   eq("Leerzeichen hinter dem Token", cockpitAllowed({ method: "GET", headers: raw }, T), false);
-  eq("x-real-ip gesetzt", cockpitAllowed(req({ "x-real-ip": "203.0.113.7" }), T), false);
-  eq("x-forwarded-for gesetzt", cockpitAllowed(req({ "x-forwarded-for": "203.0.113.7" }), T), false);
-  eq("x-forwarded-for leer", cockpitAllowed(req({ "x-forwarded-for": "" }), T), false);
-  eq("x-real-ip leer", cockpitAllowed(req({ "x-real-ip": "" }), T), false);
+  // Über nginx: `X-Real-IP` ist immer gesetzt, `X-Forwarded-For` wird angehängt.
+  const rejected: [string, Record<string, string>][] = [
+    ["x-real-ip gesetzt", { "x-real-ip": "203.0.113.7" }],
+    ["x-real-ip leer", { "x-real-ip": "" }],
+    ["x-real-ip 127.0.0.1", { "x-real-ip": "127.0.0.1" }],
+    ["x-real-ip neben lokalem x-forwarded-for", { "x-real-ip": "203.0.113.7", "x-forwarded-for": "127.0.0.1" }],
+    ["x-forwarded-for leer", { "x-forwarded-for": "" }],
+    ["x-forwarded-for fremde Adresse", { "x-forwarded-for": "203.0.113.7" }],
+    ["gefälschte Loopback vorne", { "x-forwarded-for": "127.0.0.1, 203.0.113.7" }],
+    ["Loopback hinten in einer Liste", { "x-forwarded-for": "203.0.113.7, 127.0.0.1" }],
+    ["x-forwarded-for 127.0.0.2", { "x-forwarded-for": "127.0.0.2" }],
+  ];
+  for (const [name, headers] of rejected) eq(name, cockpitAllowed(req(headers), T), false);
   for (const method of ["HEAD", "POST", "OPTIONS"]) {
     eq(`Methode ${method}`, cockpitAllowed(req({}, method), T), false);
   }
