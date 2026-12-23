@@ -9,10 +9,11 @@
 --
 -- Das Produkt-Cockpit fragt zeugnio über GET /internal/metrics nach
 -- Zählwerten (Entwurf docs/superpowers/specs/2026-12-23-cockpit-zahlen-design.md,
--- Abschnitte 5.1 bis 5.3). Die Route ruft über PostgREST nur
--- public.cockpit_kennzahlen() auf. Die Funktion zählt in der Datenbank und gibt
--- nur Zahlen und Tage zurück: keinen Namen, keine Adresse, keinen Firmennamen,
--- keine ID, keinen Hash und keine Zahl pro Firma oder Organisation.
+-- Abschnitte 5.1 bis 5.3). Die Middleware (`lib/cockpit/metrics-response.ts`)
+-- ruft über PostgREST nur public.cockpit_kennzahlen() auf. Die Funktion zählt
+-- in der Datenbank und gibt nur Zahlen und Tage zurück: keinen Namen, keine
+-- Adresse, keinen Firmennamen, keine ID, keinen Hash und keine Zahl pro Firma
+-- oder Organisation.
 --
 --  1. auth.anmeldungen_pro_tag: pro Kalendertag in Zürich die Zahl der
 --     Anmeldungen. Sitzungen löscht auth_cleanup() nach 14 Tagen (910); ohne
@@ -58,6 +59,8 @@
 \set ON_ERROR_STOP on
 
 begin;
+-- Ein wartendes DDL-Lock auf auth.sessions staute jede Anmeldung dahinter; bei «lock timeout» die Datei einfach erneut ausführen.
+set local lock_timeout = '5s';
 
 -- ----------------------------------------------------------------------------
 -- 0) Voraussetzungen
@@ -98,11 +101,13 @@ comment on table auth.anmeldungen_pro_tag is
 -- das Zählen (Tabelle fehlt, Rechte, Sperre, was auch immer), wird nur sie
 -- zurückgerollt; die Sitzung selbst bleibt, die Anmeldung gelingt. Die Warnung
 -- nennt nur den Fehlercode, keine Daten.
+-- Wartet das Zählen länger als 500 ms auf eine Sperre (lock_timeout, SQLSTATE 55P03), fängt derselbe Block das ab: Die Anmeldung läuft ungezählt weiter.
 create or replace function auth.zaehle_anmeldung()
 returns trigger
 language plpgsql
 security definer
 set search_path = pg_catalog, auth
+set lock_timeout = '500ms'
 as $$
 begin
   begin
@@ -118,15 +123,17 @@ $$;
 
 revoke all on function auth.zaehle_anmeldung() from public, anon, authenticated, service_role;
 
-drop trigger if exists trg_zaehle_anmeldung on auth.sessions;
-create trigger trg_zaehle_anmeldung
+-- Kein «drop trigger»: Das nimmt ACCESS EXCLUSIVE und blockiert beim zweiten Lauf
+-- auch das Lesen der Sitzungen. «create or replace trigger» (PostgreSQL ab 14)
+-- nimmt nur SHARE ROW EXCLUSIVE, was neue Zeilen bis zum Commit trotzdem sperrt.
+create or replace trigger trg_zaehle_anmeldung
   after insert on auth.sessions
   for each row execute function auth.zaehle_anmeldung();
 
 -- ----------------------------------------------------------------------------
 -- 3) Nachzählen der laufenden Sitzungen, nur bei leerer Tabelle
 -- ----------------------------------------------------------------------------
--- CREATE TRIGGER sperrt auth.sessions bis zum Ende dieser Transaktion gegen
+-- CREATE OR REPLACE TRIGGER sperrt auth.sessions bis zum Ende dieser Transaktion gegen
 -- neue Zeilen. Zwischen Trigger und Nachzählen kommt darum keine Anmeldung
 -- durch, die doppelt oder gar nicht gezählt würde. Bei einem zweiten Lauf ist
 -- die Tabelle nicht mehr leer, und es wird nichts nachgezählt.
