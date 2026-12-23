@@ -130,15 +130,15 @@ Vertrag Fassung 1 (Cockpit-Entwurf 5.3), ohne `security`:
 ### 5.8 Auslieferung (Kurzform, Einzelheiten im Plan)
 
 1. Silvan erzeugt einen Token und trägt denselben Wert in zeugnio (`COCKPIT_TOKEN`) und im Cockpit (`COCKPIT_TOKEN_ZEUGNIO`) ein.
-2. zeugnio: 913 per psql einspielen, PostgREST neu laden, `~/kit/deploy.sh zeugnio main`, prüfen.
+2. zeugnio: `~/kit/deploy.sh zeugnio main`, dann 913 per psql aus dem ausgelieferten Release einspielen, PostgREST neu laden, prüfen. (Berichtigt am 23.12.2026: zuerst ausliefern, damit 913 aus genau dem Stand kommt, der läuft. Einzelheiten in `deploy/nine/cockpit-zahlen.md`.)
 3. Cockpit: ausliefern, prüfen, Kachel und Detailseite abnehmen.
-4. Rollback: Cockpit zurück auf den vorherigen Stand (Quelle wieder `health`). zeugnio: Ohne Token ist die Adresse zu. Die Funktion und die Tagestabelle schaden nicht, der Trigger lässt sich einzeln entfernen.
+4. Rollback, in dieser Reihenfolge: zuerst das Cockpit zurück auf den vorherigen Stand (Quelle wieder `health`), sonst meldet es zeugnio als ausgefallen. zeugnio: Ohne Token ist die Adresse zu. Die Funktion und die Tagestabelle schaden nicht, der Trigger lässt sich einzeln entfernen.
 
 ## 6. Dem Umsetzenden überlassen
 
 - Genaue Namen in Code und SQL, Aufbau der Module.
-- Wie die Middleware auf «nicht vorhanden» umleitet. Belegt wird es mit einem Vergleich gegen eine unbekannte Adresse: gleicher Status und gleiche Seite.
-- Wie die Startzeit bestimmt wird (der Route-Code lädt erst beim ersten Aufruf; die Startzeit des Prozesses ist genauer).
+- Wie die Middleware die erlaubte Anfrage beantwortet und alles andere durchlässt (festgelegt in 5.4). Belegt wird es mit einem Vergleich gegen eine unbekannte Adresse: gleicher Status, gleiche Seite, gleiche Köpfe.
+- Wie die Startzeit bestimmt wird (der Code der Antwort lädt erst beim ersten Aufruf; die Startzeit des Prozesses ist genauer).
 - Womit die SQL-Tests lokal laufen. Auf diesem Rechner gibt es kein PostgreSQL.
 
 ## 7. Entscheide von Claude (bitte beim Lesen prüfen)

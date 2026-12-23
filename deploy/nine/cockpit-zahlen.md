@@ -36,10 +36,10 @@ Warum das Cockpit zuletzt kommt: Sobald das Cockpit die neue Quelle liest, fragt
 
 ## Schritt 1: Token erzeugen
 
-In **Windows PowerShell** auf dem Dell. Der Befehl erzeugt 32 Zufallsbytes als 64 Hex-Zeichen und legt sie in die Zwischenablage, ohne sie anzuzeigen:
+In **Windows PowerShell** auf dem Dell. Der Befehl erzeugt 32 Zufallsbytes als 43 Zeichen aus Buchstaben, Ziffern, `-` und `_` (base64url) und legt sie in die Zwischenablage, ohne sie anzuzeigen:
 
 ```powershell
-node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))" | Set-Clipboard
+node -e "process.stdout.write(require('crypto').randomBytes(32).toString('base64url'))" | Set-Clipboard
 ```
 
 Den Wert im Passwortmanager als neuen Eintrag «Cockpit-Token zeugnio» ablegen. Derselbe Wert kommt in zwei `.env`-Dateien: bei zeugnio als `COCKPIT_TOKEN`, beim Cockpit als `COCKPIT_TOKEN_ZEUGNIO`. Danach die Zwischenablage überschreiben:
@@ -123,6 +123,8 @@ cd "$HOME/zeugnio/current" && psql -w -h 127.0.0.1 -U nmd_zeugnio -d nmd_zeugnio
 
 Erwartet: kein `ERROR`. 913 darf mehrfach laufen; ein zweiter Lauf zählt die Anmeldungen nicht doppelt.
 
+Bricht der Lauf mit `canceling statement due to lock timeout` ab, war die Tabelle der Sitzungen gerade durch eine andere Arbeit belegt, etwa die stündliche Sicherung. 913 wartet höchstens fünf Sekunden und gibt dann auf, damit Anmeldungen nie hinter ihm anstehen. Es ist nichts geändert; den Befehl einfach nochmals ausführen.
+
 PostgREST hält das Schema im Zwischenspeicher. Ohne Neuladen kennt die Daten-API die neue Funktion nicht:
 
 ```bash
@@ -141,23 +143,25 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3010/internal/metrics
 
 Erwartet: `404`.
 
-**b) Mit Token kommen Zahlen, und über nginx bleibt es zu.** Der Token wird einmal verdeckt eingelesen und für zwei Abfragen gebraucht. Die erste geht direkt an die App und zeigt nur Produkt, Umgebung, die drei Zähler und die Zahl der Zusatzwerte. Die zweite geht über die öffentliche Adresse, also über nginx:
+**b) Mit Token kommen Zahlen, und über nginx bleibt es zu.** Der Token wird einmal verdeckt eingelesen und für zwei Abfragen gebraucht. Die erste geht direkt an die App und zeigt nur Produkt, Umgebung, die drei Zähler und die Zahl der Zusatzwerte. Die zweite geht über die öffentliche Adresse, also über nginx. Den Token reicht `printf` über die Standardeingabe an `curl` weiter (`-K -`). So steht er nie in der Befehlszeile, die andere Benutzer des Servers kurz sehen könnten:
 
 ```bash
-read -rs WERT; curl -s -H "Authorization: Bearer $WERT" http://127.0.0.1:3010/internal/metrics | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const p=JSON.parse(s);console.log(p.product,p.env,JSON.stringify(p.counters),Object.keys(p.extras).length+' Zusatzwerte')})"; curl -s -o /dev/null -w 'ueber nginx: %{http_code}\n' -H "Authorization: Bearer $WERT" https://zeugnio.ch/internal/metrics; unset WERT
+read -rs WERT; printf 'header = "Authorization: Bearer %s"\n' "$WERT" | curl -s -K - http://127.0.0.1:3010/internal/metrics | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const p=JSON.parse(s);console.log(p.product,p.env,JSON.stringify(p.counters),Object.keys(p.extras).length+' Zusatzwerte, Organisationen '+p.extras.Organisationen)})"; printf 'header = "Authorization: Bearer %s"\n' "$WERT" | curl -s -K - -o /dev/null -w 'ueber nginx: %{http_code}\n' https://zeugnio.ch/internal/metrics; unset WERT
 ```
 
 Erwartet, in zwei Zeilen:
 
 ```text
-zeugnio production {"items":…,"accounts":…,"logins":…} 10 Zusatzwerte
+zeugnio production {"items":…,"accounts":…,"logins":…} 10 Zusatzwerte, Organisationen …
 ueber nginx: 404
 ```
+
+`accounts` und `Organisationen` sind grösser als 0, denn es gibt schon Konten und Organisationen. Steht bei einem der beiden `0`, hier anhalten und melden: Dann sieht die Funktion die Tabellen nicht, und das Cockpit zeigt falsche Nullen.
 
 Steht in der ersten Zeile ein Fehler von `JSON.parse`, kam keine Zahlenantwort. Dann den Statuscode ansehen (wieder mit `read -rs WERT` davor und `unset WERT` danach):
 
 ```bash
-read -rs WERT; curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $WERT" http://127.0.0.1:3010/internal/metrics; unset WERT
+read -rs WERT; printf 'header = "Authorization: Bearer %s"\n' "$WERT" | curl -s -K - -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3010/internal/metrics; unset WERT
 ```
 
 Was der Code bedeutet:
@@ -177,15 +181,21 @@ foreach ($p in "/internal/metrics", "/internal/metricz") { curl.exe -s -o NUL -w
 
 Erwartet: zwei Zeilen mit `404` und derselben Grösse in Bytes. Die Vergleichsadresse `/internal/metricz` gibt es nicht; sie ist gleich lang, weil die 404-Seite die aufgerufene Adresse mitführen kann.
 
-**c2) Jeder Weg über nginx setzt `X-Real-IP`.** Die Sperre gegen Anfragen von aussen verlässt sich darauf. Der Befehl listet jede nginx-Datei, die auf Port 3010 zeigt, mit der Zahl ihrer `X-Real-IP`-Zeilen:
+**c2) Jeder Weg über nginx setzt `X-Real-IP`.** Die Sperre gegen Anfragen von aussen verlässt sich darauf. Der Befehl listet jede nginx-Datei, die auf Port 3010 zeigt, mit der Zahl ihrer `X-Real-IP`-Zeilen, und zuletzt, wie viele Dateien er gefunden hat:
 
 ```bash
-for f in $(grep -l ':3010' /etc/nginx/user-vhosts/*.conf); do printf '%s ' "$f"; grep -c 'proxy_set_header *X-Real-IP *\$remote_addr' "$f"; done
+n=0; for f in $(grep -l ':3010' /etc/nginx/user-vhosts/*.conf); do n=$((n+1)); printf '%s ' "$f"; grep -c 'proxy_set_header *X-Real-IP *\$remote_addr' "$f"; done; echo "Dateien: $n"
 ```
 
-Erwartet: jede Zeile endet mit `1` oder mehr. Endet eine mit `0`, oder ist der Ordner für `www-zeugnio` nicht lesbar, das melden. Der Token schützt dann weiter, aber die zweite Sperre fehlt auf diesem Weg.
+Erwartet: die letzte Zeile `Dateien:` mit 1 oder mehr, und jede Zeile darüber endet mit `1` oder mehr. Steht `Dateien: 0`, endet eine Zeile mit `0`, oder ist der Ordner für `www-zeugnio` nicht lesbar, das melden. Der Token schützt dann weiter, aber die zweite Sperre fehlt auf diesem Weg.
 
-**d) Anmeldungen werden gezählt.** Einmal bei https://zeugnio.ch anmelden, mit Code oder Link per Mail. Dann auf dem Server:
+**d) Anmeldungen werden gezählt.** Zuerst den Stand vor der Anmeldung ansehen:
+
+```bash
+psql -w -X -h 127.0.0.1 -U nmd_zeugnio -d nmd_zeugnio -c "select tag, anzahl from auth.anmeldungen_pro_tag order by tag desc limit 3"
+```
+
+Dann einmal bei https://zeugnio.ch anmelden, mit Code oder Link per Mail, und auf dem Server dieselbe Abfrage nochmals:
 
 ```bash
 psql -w -X -h 127.0.0.1 -U nmd_zeugnio -d nmd_zeugnio -c "select tag, anzahl from auth.anmeldungen_pro_tag order by tag desc limit 3"
@@ -195,11 +205,17 @@ Erwartet: Die Zeile von heute ist um 1 höher als vor der Anmeldung. Gibt es heu
 
 ## Schritt 6: Cockpit
 
-Erst wenn Schritt 5 a) bis d) stimmen, das Claude melden. Claude mergt dann den Pull Request im Cockpit-Repo, sobald dessen CI grün ist. Die Schritte fürs Cockpit stehen im Cockpit-Repo im Fahrplan, Abschnitt «Auslieferung der Zahlen von zeugnio».
+Erst wenn Schritt 5 a) bis d) stimmen, das Claude melden. Claude mergt dann den Pull Request im Cockpit-Repo, sobald dessen CI grün ist. Bis dahin ist er als Entwurf markiert, damit ihn niemand zu früh mergt. Die Schritte fürs Cockpit stehen im Cockpit-Repo im Fahrplan, Abschnitt «Auslieferung der Zahlen von zeugnio».
 
 ## Der Weg zurück
 
 Die drei Wege sind unabhängig. Jeder lässt die Daten in der Datenbank, wie sie sind.
+
+**Zuerst das Cockpit**, falls es zeugnio schon mit Zahlen liest (Schritt 6 erledigt). Sonst meldet es zeugnio als ausgefallen, sobald die Adresse hier zu ist. Als `www-cockpit`, wie im Fahrplan des Cockpits, Teil B:
+
+```bash
+"$HOME/kit/deploy.sh" cockpit --rollback
+```
 
 **Nur die Adresse schliessen**, ohne alte Version: die Zeile aus der `.env` löschen und zeugnio neu starten. Next.js liest die `.env` beim Start.
 
