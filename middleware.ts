@@ -5,6 +5,8 @@ import { clearedSessionCookie } from "@/lib/auth/cookie";
 import { allowedOrigins } from "@/lib/auth/origin";
 import { lookupSession } from "@/lib/auth/store";
 import { hmac, isTokenShape } from "@/lib/auth/tokens";
+import { COCKPIT_PATH, cockpitAllowed, tokenState } from "@/lib/cockpit/gate";
+import { cockpitMetricsResponse } from "@/lib/cockpit/metrics-response";
 import { logError, logWarn } from "@/lib/log";
 import { legacyHostRedirect, publicOrigin } from "@/lib/public-origin";
 
@@ -27,7 +29,29 @@ import { legacyHostRedirect, publicOrigin } from "@/lib/public-origin";
  * __Host-zeugnio_session und auth.sessions auf advisori01 (Cutover B). Darum
  * läuft die Middleware in der Node-Laufzeit (Entscheid E4, config unten): HMAC
  * und Datenbankzugriff nutzen denselben Code wie die Routen.
+ *
+ * Produkt-Cockpit: GET /internal/metrics gibt Zählwerte heraus, aber nur einem
+ * `GET` vom Server selbst (kein X-Real-IP, X-Forwarded-For höchstens mit einer
+ * Loopback-Adresse) mit dem Kopf `Authorization: Bearer $COCKPIT_TOKEN`
+ * (lib/cockpit/gate.ts). Diese eine Anfrage beantwortet die Middleware ganz
+ * oben selbst (lib/cockpit/metrics-response.ts). Jede andere Anfrage an die
+ * Adresse läuft weiter wie jede andere und endet als gewöhnliche unbekannte
+ * Adresse, denn eine Seite oder Route unter /internal/metrics gibt es nicht.
+ *
+ * Warum so und nicht anders: Eine Route unter dem Pfad machte ihn bekannt.
+ * Next.js beantwortet für eine Route HEAD und OPTIONS selbst (OPTIONS mit 204),
+ * und notFound() in einer Route gibt eine leere 404 statt der 404-Seite. Ein
+ * Rewrite der abgewiesenen Anfragen auf eine nicht vorhandene Adresse verrät
+ * sich in Next 15.5.29 über Köpfe: `x-middleware-rewrite` mit dem Ziel bei jeder
+ * Anfrage, `x-nextjs-rewritten-path` bei `RSC: 1`, dazu eine andere Folge der
+ * übrigen Köpfe (gemessen 23.12.2026). Ohne Route und ohne Rewrite ist die
+ * abgewiesene Anfrage eine unbekannte Adresse, gleich in Status, Seite, Köpfen
+ * und gelöschtem Cookie. Darum steht /internal auch weder in isPublic noch in
+ * NONCE_PREFIXES.
  */
+
+/** Einmal pro Prozess melden, wenn COCKPIT_TOKEN gesetzt ist, aber nicht passt. */
+let cockpitTokenGeprueft = false;
 
 /**
  * Nur dynamisch gerenderte Antworten können eine Nonce tragen: Statisch
@@ -95,10 +119,27 @@ function buildCsp(nonce: string | null, isDev: boolean): string {
 }
 
 export async function middleware(request: NextRequest) {
+  // Produkt-Cockpit, vor allem anderen: nur die erlaubte Anfrage bekommt
+  // Zahlen, und zwar direkt von hier. Alles andere läuft unten weiter wie jede
+  // unbekannte Adresse, ohne eigenen Zweig und ohne Log-Zeile.
+  if (request.nextUrl.pathname === COCKPIT_PATH && cockpitAllowed(request, process.env.COCKPIT_TOKEN)) {
+    return cockpitMetricsResponse();
+  }
+
   const path = request.nextUrl.pathname;
   const isDev = process.env.NODE_ENV !== "production";
 
-  // Altdomain zeugnix.ch → zeugnio.ch, vor allem anderen (lib/public-origin.ts).
+  // Nie den Wert, nur dass er die falsche Form hat. Fehlt er, ist die Adresse
+  // einfach zu; das meldet scripts/check-env.mjs vor dem Deployment.
+  if (!cockpitTokenGeprueft) {
+    cockpitTokenGeprueft = true;
+    if (tokenState(process.env.COCKPIT_TOKEN) === "ungueltig") {
+      logWarn("[cockpit] COCKPIT_TOKEN hat die falsche Form, /internal/metrics bleibt geschlossen.");
+    }
+  }
+
+  // Altdomain zeugnix.ch → zeugnio.ch, vor allem anderen ausser der Cockpit-Abfrage
+  // oben (lib/public-origin.ts).
   const legacy = legacyHostRedirect(publicOrigin(request), path + request.nextUrl.search);
   if (legacy) return NextResponse.redirect(legacy, 308);
 

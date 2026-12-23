@@ -19,8 +19,6 @@ import { hasBearerSecret } from "../secret-compare";
  */
 
 export const COCKPIT_PATH = "/internal/metrics";
-/** Dorthin wird alles Abgewiesene umgeschrieben: die gewöhnliche 404-Seite. */
-export const NOT_FOUND_PATH = "/nicht-vorhanden-404";
 /** 32 Zufallsbytes sind 43 Zeichen base64url oder 64 Zeichen hex. */
 export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43,}$/;
 

@@ -13,7 +13,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { COCKPIT_PATH, NOT_FOUND_PATH, TOKEN_PATTERN, cockpitAllowed, tokenState } from "../lib/cockpit/gate";
+import { COCKPIT_PATH, TOKEN_PATTERN, cockpitAllowed, tokenState } from "../lib/cockpit/gate";
 import {
   EXTRA_NAMES,
   assertCountsOnly,
@@ -59,7 +59,6 @@ const T = "Abc_123-".repeat(6).slice(0, 43);
 function testGate() {
   console.log("\nAdressen und Token");
   eq("Pfad", COCKPIT_PATH, "/internal/metrics");
-  eq("Ziel für alles andere", NOT_FOUND_PATH, "/nicht-vorhanden-404");
   eq("Muster", TOKEN_PATTERN.source, "^[A-Za-z0-9_-]{43,}$");
   eq("kein Token", tokenState(undefined), "fehlt");
   eq("leerer Token", tokenState(""), "fehlt");
@@ -87,7 +86,10 @@ function testGate() {
   eq("zwei Leerzeichen nach «Bearer»", cockpitAllowed(req({ authorization: `Bearer  ${T}` }), T), false);
   // `Headers` schneidet Leerzeichen am Rand selbst ab (wie HTTP). Darum hier ein
   // nachgebauter Kopf, der den Wert unverändert liefert.
-  const raw = { get: () => `Bearer ${T} `, has: (name: string) => name === "authorization" } as unknown as Headers;
+  const raw = {
+    get: (name: string) => (name === "authorization" ? `Bearer ${T} ` : null),
+    has: (name: string) => name === "authorization",
+  } as unknown as Headers;
   eq("Leerzeichen hinter dem Token", cockpitAllowed({ method: "GET", headers: raw }, T), false);
   // Über nginx: `X-Real-IP` ist immer gesetzt, `X-Forwarded-For` wird angehängt.
   const rejected: [string, Record<string, string>][] = [
